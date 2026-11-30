@@ -75,6 +75,10 @@ from cosl.reconciler import all_events, observe_events
 logger = logging.getLogger(__name__)
 PEERS_RELATION_ENDPOINT_NAME = "peers"
 PROXY_WORKER_TELEMETRY_PORT = 3300
+# Valid values for the `client_max_body_size` nginx directive: a size with an explicit
+# unit suffix (k/K/m/M/g/G) or "0" to disable the limit. Bare numbers are rejected on
+# purpose: nginx interprets them as bytes, which is never what the operator intended.
+VALID_CLIENT_MAX_BODY_SIZE_REGEX = re.compile(r"^(?:0|\d+[kKmMgG])$")
 # TODO: move these constants into the telemetry correlation lib https://github.com/canonical/cos-coordinated-workers/issues/101
 _PROMETHEUS_DS_TYPE = "prometheus"
 _LOKI_DS_TYPE = "loki"
@@ -201,6 +205,7 @@ class TempoCoordinatorCharm(CharmBase):
                 server_ports_to_locations=server_ports_to_locations(
                     requested_receiver_ports=requested_receiver_ports
                 ),
+                client_max_body_size=self._client_max_body_size,
             ),
             workers_config=self.tempo.config,
             remote_write_endpoints=self._remote_write_endpoints,  # type: ignore
@@ -354,6 +359,14 @@ class TempoCoordinatorCharm(CharmBase):
         return socket.getfqdn()
 
     @property
+    def _client_max_body_size(self) -> str:
+        """Return the configured client_max_body_size, falling back to nginx's default if invalid."""
+        client_max_body_size = cast(str, self.config.get("client_max_body_size", "1m"))
+        if VALID_CLIENT_MAX_BODY_SIZE_REGEX.match(client_max_body_size):
+            return client_max_body_size
+        return "1m"
+
+    @property
     def app_hostname(self) -> str:
         """Application-level fqdn."""
         return Coordinator.app_hostname(
@@ -503,6 +516,18 @@ class TempoCoordinatorCharm(CharmBase):
 
     def _on_collect_status(self, e: CollectStatusEvent):
         # add Tempo coordinator-specific statuses
+
+        if not VALID_CLIENT_MAX_BODY_SIZE_REGEX.match(
+            client_max_body_size := cast(
+                str, self.config.get("client_max_body_size", "1m")
+            )
+        ):
+            logger.error("Invalid client_max_body_size: %s", client_max_body_size)
+            e.add_status(
+                ops.BlockedStatus(
+                    f"Invalid client_max_body_size={client_max_body_size}. See debug-log"
+                )
+            )
 
         # block if multiple ingresses are configured
         if self._has_multiple_ingresses:
