@@ -805,7 +805,9 @@ class TempoCoordinatorCharm(CharmBase):
                 if peer_data:
                     urls.append(to_url(peer_data.fqdn))
 
-        return urls
+        # `peers.units` is an unordered set: sort (self included) so that the output
+        # is identical across hooks and units, avoiding spurious relation-changed events
+        return sorted(urls, key=lambda server: server["url"])
 
     def get_receiver_url(self, protocol: ReceiverProtocol):
         """Return the receiver endpoint URL based on the protocol.
