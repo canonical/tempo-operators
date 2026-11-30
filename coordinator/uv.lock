@@ -253,7 +253,7 @@ wheels = [
 
 [[package]]
 name = "coordinated-workers"
-version = "5.1.0"
+version = "5.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "canonical-service-mesh" },
@@ -268,9 +268,9 @@ dependencies = [
     { name = "ops", extra = ["tracing"] },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d1/76/e7da7ad1d47b3df73c2f969e5b12a99979ce98c1e0ac1277e23db6531978/coordinated_workers-5.1.0.tar.gz", hash = "sha256:57adf69a3dfab239d2b4d6bce36e8fb342d64b9c23c2ffc64bb4465dbe1a17fd", size = 411576, upload-time = "2026-11-27T20:30:44.156Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e8/f6/ea49fcbb762b0f4b226dab339ce3c90afb7700a27031c78b90f38e30115d/coordinated_workers-5.2.0.tar.gz", hash = "sha256:deff6edb24db5482c78449cdb449ce7ab2eddd18f76abd2f4dac2ec3f00c35d8", size = 412106, upload-time = "2026-11-30T20:40:20.46Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/08/ab/a20e7cb5f0baca6579863c87d736b94e78c248ce7007f39753975edd08ae/coordinated_workers-5.1.0-py3-none-any.whl", hash = "sha256:58c209e427c649f80fdfdfe9c0f8032c4b21a0b2428a19c463d725de9b90d7c8", size = 47552, upload-time = "2026-11-27T20:30:42.806Z" },
+    { url = "https://files.pythonhosted.org/packages/04/e5/ed313bcc30bb09cf8179b5809783101555005eaef39c76caaa1d0840e195/coordinated_workers-5.2.0-py3-none-any.whl", hash = "sha256:50907af663bc04fe21ac24727d430e2f7bd4ae0b3a5c536933e4ed30753f2f63", size = 47783, upload-time = "2026-11-30T20:40:19.342Z" },
 ]
 
 [[package]]
@@ -1007,7 +1007,7 @@ requires-dist = [
     { name = "charmed-service-mesh-helpers", specifier = ">=0.2.0" },
     { name = "charmlibs-interfaces-tracing", specifier = "~=1.0" },
     { name = "charmlibs-nginx-k8s", specifier = ">=1.1.0" },
-    { name = "coordinated-workers", specifier = ">=5.1.0" },
+    { name = "coordinated-workers", specifier = ">=5.2.0" },
     { name = "coverage", extras = ["toml"], marker = "extra == 'dev'" },
     { name = "cryptography" },
     { name = "jubilant", marker = "extra == 'dev'" },

@@ -54,7 +54,10 @@ from charmlibs.interfaces.service_mesh import (
     Method,
 )
 from coordinated_workers.coordinator import Coordinator
-from coordinated_workers.helpers import NON_RECONCILABLE_EVENTS
+from coordinated_workers.helpers import (
+    NON_RECONCILABLE_EVENTS,
+    VALID_CLIENT_MAX_BODY_SIZE_REGEX,
+)
 from charmlibs.nginx_k8s import NginxConfig, TLSConfigManager
 
 CA_CERT_PATH = TLSConfigManager.CA_CERT_PATH
@@ -75,10 +78,6 @@ from cosl.reconciler import all_events, observe_events
 logger = logging.getLogger(__name__)
 PEERS_RELATION_ENDPOINT_NAME = "peers"
 PROXY_WORKER_TELEMETRY_PORT = 3300
-# Valid values for the `client_max_body_size` nginx directive: a size with an explicit
-# unit suffix (k/K/m/M/g/G) or "0" to disable the limit. Bare numbers are rejected on
-# purpose: nginx interprets them as bytes, which is never what the operator intended.
-VALID_CLIENT_MAX_BODY_SIZE_REGEX = re.compile(r"^(?:0|\d+[kKmMgG])$")
 # TODO: move these constants into the telemetry correlation lib https://github.com/canonical/cos-coordinated-workers/issues/101
 _PROMETHEUS_DS_TYPE = "prometheus"
 _LOKI_DS_TYPE = "loki"
