@@ -74,7 +74,7 @@ convention = "google"
 
 [tool.pyright]
 include = ["src"]
-pythonVersion = "3.8"
+pythonVersion = "3.14"
 pythonPlatform = "Linux"
 
 [tool.ruff.lint]
