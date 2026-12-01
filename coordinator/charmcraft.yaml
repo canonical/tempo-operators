@@ -295,13 +295,15 @@ config:
         If the value is negative, the charm logs a warning in juju debug-log and Tempo uses its default
         of 15000000.
 
-        Ref: https://grafana.com/docs/tempo/latest/configuration/#overrides
+        Ref: https://grafana.com/docs/tempo/v2.10.x/configuration/#overrides
       type: int
       default: 15000000
     max_traces_per_user:
       description: |
         Maximum number of live traces that each ingester keeps in memory, counted across all senders.
-        A trace is live until 10 to 20 seconds after its last span.
+        A trace is live until the ingester moves it from memory to its head block on disk, 10 to 20
+        seconds after its last span and at most about 40 seconds after its first. Uploading blocks to
+        object storage does not change this count.
         At the limit, every received span is dropped. 0 disables the limit.
         The sender still gets a success reply, so it cannot tell that its spans were dropped.
         Dropped spans are counted in the tempo_discarded_spans_total metric, with reason="live_traces_exceeded".
@@ -310,6 +312,6 @@ config:
         If the value is negative, the charm logs a warning in juju debug-log and Tempo uses its default
         of 10000.
 
-        Ref: https://grafana.com/docs/tempo/latest/configuration/#overrides
+        Ref: https://grafana.com/docs/tempo/v2.10.x/configuration/#overrides
       type: int
       default: 10000
