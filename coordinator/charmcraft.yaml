@@ -277,7 +277,9 @@ config:
         Refused spans are counted in the tempo_discarded_spans_total metric, with reason="rate_limited".
         Ingester memory grows with the rate of accepted data, so a lower limit lowers memory use when senders
         push more data than the limit.
-        If the value is 0 or less, the charm logs a warning in juju debug-log and Tempo uses its default
+        0 blocks ingestion: after a first burst of up to 20 MB per distributor, all data is refused
+        with RATE_LIMITED.
+        If the value is negative, the charm logs a warning in juju debug-log and Tempo uses its default
         of 15000000.
 
         Ref: https://grafana.com/docs/tempo/latest/configuration/#overrides

@@ -34,7 +34,7 @@ class IngestionLimits:
 
 # Charm config option name -> (IngestionLimits field, minimum valid value).
 INGESTION_LIMIT_OPTIONS: Dict[str, Tuple[str, int]] = {
-    "ingestion_rate_limit_bytes": ("rate_limit_bytes", 1),
+    "ingestion_rate_limit_bytes": ("rate_limit_bytes", 0),
     "max_traces_per_user": ("max_traces_per_user", 0),
 }
 

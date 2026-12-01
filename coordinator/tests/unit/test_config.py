@@ -173,6 +173,11 @@ def _tempo_config(state_out):
         ),
         # 0 disables the live traces limit, so it is written too
         ({"max_traces_per_user": 0}, {**DEFAULT_INGESTION, "max_traces_per_user": 0}),
+        # 0 blocks ingestion, and it is written too
+        (
+            {"ingestion_rate_limit_bytes": 0},
+            {**DEFAULT_INGESTION, "rate_limit_bytes": 0},
+        ),
     ),
 )
 def test_ingestion_limits(run_with_config, config, expected_ingestion):
@@ -185,7 +190,6 @@ def test_ingestion_limits(run_with_config, config, expected_ingestion):
 @pytest.mark.parametrize(
     "option, value, expected_ingestion",
     (
-        ("ingestion_rate_limit_bytes", 0, {"max_traces_per_user": 10000}),
         ("ingestion_rate_limit_bytes", -1, {"max_traces_per_user": 10000}),
         ("max_traces_per_user", -1, {"rate_limit_bytes": 15000000}),
     ),
@@ -203,11 +207,11 @@ def test_ingestion_limits_invalid_value_is_ignored(
 
 
 def test_ingestion_limits_all_invalid_values_are_ignored(run_with_config, caplog):
-    config = {"ingestion_rate_limit_bytes": 0, "max_traces_per_user": -1}
+    config = {"ingestion_rate_limit_bytes": -1, "max_traces_per_user": -1}
     with caplog.at_level(logging.WARNING, logger="charm"):
         state_out = run_with_config(config)
     # nothing is left to write, so Tempo uses all its defaults
     assert "overrides" not in _tempo_config(state_out)
     assert state_out.unit_status.name == "active"
-    assert "ignoring ingestion_rate_limit_bytes=0" in caplog.text
+    assert "ignoring ingestion_rate_limit_bytes=-1" in caplog.text
     assert "ignoring max_traces_per_user=-1" in caplog.text
