@@ -992,7 +992,7 @@ dev = [
 requires-dist = [
     { name = "charmed-service-mesh-helpers", specifier = ">=0.2.0" },
     { name = "charmlibs-nginx-k8s", specifier = ">=1.1.0" },
-    { name = "coordinated-workers", specifier = ">=5.1.0" },
+    { name = "coordinated-workers", specifier = ">=5.2.0" },
     { name = "coverage", extras = ["toml"], marker = "extra == 'dev'" },
     { name = "cryptography" },
     { name = "jubilant", marker = "extra == 'dev'" },
