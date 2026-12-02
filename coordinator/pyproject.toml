@@ -6,7 +6,8 @@ version = "0.1"  # this is in fact irrelevant
 requires-python = "~=3.14.0"
 
 dependencies = [
-    "coordinated-workers>=5",
+    "coordinated-workers>=5.2.0",
+    "charmlibs-nginx-k8s>=1.1.0",
     "pydantic<3",
     # ---PYDEPS---,
     # lib/charms/tls_certificates_interface/v4/tls_certificates.py

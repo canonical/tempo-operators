@@ -54,7 +54,10 @@ from charmlibs.interfaces.service_mesh import (
     Method,
 )
 from coordinated_workers.coordinator import Coordinator
-from coordinated_workers.helpers import NON_RECONCILABLE_EVENTS
+from coordinated_workers.helpers import (
+    NON_RECONCILABLE_EVENTS,
+    VALID_CLIENT_MAX_BODY_SIZE_REGEX,
+)
 from charmlibs.nginx_k8s import NginxConfig, TLSConfigManager
 
 CA_CERT_PATH = TLSConfigManager.CA_CERT_PATH
@@ -201,6 +204,7 @@ class TempoCoordinatorCharm(CharmBase):
                 server_ports_to_locations=server_ports_to_locations(
                     requested_receiver_ports=requested_receiver_ports
                 ),
+                client_max_body_size=self._client_max_body_size,
             ),
             workers_config=self.tempo.config,
             remote_write_endpoints=self._remote_write_endpoints,  # type: ignore
@@ -354,6 +358,14 @@ class TempoCoordinatorCharm(CharmBase):
         return socket.getfqdn()
 
     @property
+    def _client_max_body_size(self) -> str:
+        """Return the configured client_max_body_size, falling back to nginx's default if invalid."""
+        client_max_body_size = cast(str, self.config.get("client_max_body_size", "1m"))
+        if VALID_CLIENT_MAX_BODY_SIZE_REGEX.match(client_max_body_size):
+            return client_max_body_size
+        return "1m"
+
+    @property
     def app_hostname(self) -> str:
         """Application-level fqdn."""
         return Coordinator.app_hostname(
@@ -503,6 +515,18 @@ class TempoCoordinatorCharm(CharmBase):
 
     def _on_collect_status(self, e: CollectStatusEvent):
         # add Tempo coordinator-specific statuses
+
+        if not VALID_CLIENT_MAX_BODY_SIZE_REGEX.match(
+            client_max_body_size := cast(
+                str, self.config.get("client_max_body_size", "1m")
+            )
+        ):
+            logger.error("Invalid client_max_body_size: %s", client_max_body_size)
+            e.add_status(
+                ops.BlockedStatus(
+                    f"Invalid client_max_body_size={client_max_body_size}. See debug-log"
+                )
+            )
 
         # block if multiple ingresses are configured
         if self._has_multiple_ingresses:
