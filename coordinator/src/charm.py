@@ -54,7 +54,10 @@ from charmlibs.interfaces.service_mesh import (
     Method,
 )
 from coordinated_workers.coordinator import Coordinator
-from coordinated_workers.helpers import NON_RECONCILABLE_EVENTS
+from coordinated_workers.helpers import (
+    NON_RECONCILABLE_EVENTS,
+    VALID_CLIENT_MAX_BODY_SIZE_REGEX,
+)
 from charmlibs.nginx_k8s import NginxConfig, TLSConfigManager
 
 CA_CERT_PATH = TLSConfigManager.CA_CERT_PATH
@@ -67,7 +70,7 @@ from cosl.interfaces.utils import DatabagModel
 from ops import CollectStatusEvent
 from ops.charm import CharmBase
 
-from tempo import Tempo
+from tempo import INGESTION_LIMIT_OPTIONS, IngestionLimits, Tempo
 from tempo_config import TEMPO_ROLES_CONFIG, TempoRole
 from nginx_config import upstreams, server_ports_to_locations
 from cosl.reconciler import all_events, observe_events
@@ -75,10 +78,6 @@ from cosl.reconciler import all_events, observe_events
 logger = logging.getLogger(__name__)
 PEERS_RELATION_ENDPOINT_NAME = "peers"
 PROXY_WORKER_TELEMETRY_PORT = 3300
-# Valid values for the `client_max_body_size` nginx directive: a size with an explicit
-# unit suffix (k/K/m/M/g/G) or "0" to disable the limit. Bare numbers are rejected on
-# purpose: nginx interprets them as bytes, which is never what the operator intended.
-VALID_CLIENT_MAX_BODY_SIZE_REGEX = re.compile(r"^(?:0|\d+[kKmMgG])$")
 # TODO: move these constants into the telemetry correlation lib https://github.com/canonical/cos-coordinated-workers/issues/101
 _PROMETHEUS_DS_TYPE = "prometheus"
 _LOKI_DS_TYPE = "loki"
@@ -165,6 +164,7 @@ class TempoCoordinatorCharm(CharmBase):
             retention_period_hours=self._trace_retention_period_hours,
             remote_write_endpoints=self._remote_write_endpoints,
             reporting_enabled=bool(self.config["reporting_enabled"]),
+            ingestion_limits=self._ingestion_limits,
         )
 
         # keep this above the coordinator definition
@@ -645,6 +645,27 @@ class TempoCoordinatorCharm(CharmBase):
         """Trace retention period for the compactor."""
         # if unset, defaults to 30 days
         return cast(int, self.config["retention-period"])
+
+    @property
+    def _ingestion_limits(self) -> IngestionLimits:
+        """Ingestion limits from the charm config.
+
+        An out-of-range value is logged and left out (None), so Tempo uses its own default for it.
+        """
+        fields: Dict[str, Optional[int]] = {}
+        for option, (field, minimum) in INGESTION_LIMIT_OPTIONS.items():
+            value = int(self.config[option])
+            if value < minimum:
+                logger.warning(
+                    "ignoring %s=%d: it must be at least %d. Tempo uses its default.",
+                    option,
+                    value,
+                    minimum,
+                )
+                fields[field] = None
+            else:
+                fields[field] = value
+        return IngestionLimits(**fields)
 
     def server_ca_cert(self) -> Optional[str]:
         """For charm tracing."""
