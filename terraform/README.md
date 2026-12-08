@@ -1,46 +1,38 @@
 # Terraform module for Tempo solution
 
-This is a Terraform module facilitating the deployment of Tempo solution, using the [Terraform juju provider](https://github.com/juju/terraform-provider-juju/). For more information, refer to the provider [documentation](https://registry.terraform.io/providers/juju/juju/latest/docs). This Terraform module deploys Tempo in its [microservices mode](https://grafana.com/docs/tempo/latest/setup/deployment/#microservices-mode), which runs each one of the required roles in distinct processes. [See](https://discourse.charmhub.io/t/topic/15484) to understand more about Tempo roles.
-
-> [!NOTE]
-> `s3-integrator` itself doesn't act as an S3 object storage system. For the solution to be functional, `s3-integrator` needs to point to an S3-like storage. See [this guide](https://discourse.charmhub.io/t/cos-lite-docs-set-up-minio/15211) to learn how to connect to an S3-like storage for traces.
+This module deploys Tempo using the [Juju Terraform provider](https://registry.terraform.io/providers/juju/juju/latest/docs).
+It supports [microservices mode](https://grafana.com/docs/tempo/latest/setup/deployment/#microservices-mode) and
+monolithic mode. Both require S3-compatible object storage. The optional `s3-integrator` provides credentials for
+existing storage; it does not deploy object storage.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.5 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9 |
 | <a name="requirement_juju"></a> [juju](#requirement\_juju) | >= 1.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="provider_juju"></a> [juju](#provider\_juju) | >= 1.0 |
 
 ## Modules
 
 | Name | Source | Version |
-|------|--------|---------|
-| <a name="module_tempo_compactor"></a> [tempo\_compactor](#module\_tempo\_compactor) | ../worker/terraform | n/a |
+| ---- | ------ | ------- |
 | <a name="module_tempo_coordinator"></a> [tempo\_coordinator](#module\_tempo\_coordinator) | ../coordinator/terraform | n/a |
-| <a name="module_tempo_distributor"></a> [tempo\_distributor](#module\_tempo\_distributor) | ../worker/terraform | n/a |
-| <a name="module_tempo_ingester"></a> [tempo\_ingester](#module\_tempo\_ingester) | ../worker/terraform | n/a |
-| <a name="module_tempo_metrics_generator"></a> [tempo\_metrics\_generator](#module\_tempo\_metrics\_generator) | ../worker/terraform | n/a |
-| <a name="module_tempo_querier"></a> [tempo\_querier](#module\_tempo\_querier) | ../worker/terraform | n/a |
-| <a name="module_tempo_query_frontend"></a> [tempo\_query\_frontend](#module\_tempo\_query\_frontend) | ../worker/terraform | n/a |
+| <a name="module_tempo_worker"></a> [tempo\_worker](#module\_tempo\_worker) | ../worker/terraform | n/a |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_anti_affinity"></a> [anti\_affinity](#input\_anti\_affinity) | Enable anti-affinity constraints | `bool` | `true` | no |
+| <a name="input_base"></a> [base](#input\_base) | The operating system on which to deploy. E.g. ubuntu@26.04. Check Charmhub for per-charm base support. | `string` | `"ubuntu@26.04"` | no |
 | <a name="input_channel"></a> [channel](#input\_channel) | Channel that the applications are deployed from | `string` | n/a | yes |
-| <a name="input_compactor_config"></a> [compactor\_config](#input\_compactor\_config) | Map of the compactor worker configuration options | `map(string)` | `{}` | no |
-| <a name="input_compactor_name"></a> [compactor\_name](#input\_compactor\_name) | Name of the Tempo compactor app | `string` | `"tempo-compactor"` | no |
-| <a name="input_compactor_units"></a> [compactor\_units](#input\_compactor\_units) | Number of Tempo worker units with compactor role | `number` | `1` | no |
-| <a name="input_compactor_worker_storage_directives"></a> [compactor\_worker\_storage\_directives](#input\_compactor\_worker\_storage\_directives) | Map of storage used by the compactor worker application, which defaults to 1 GB, allocated by Juju | `map(string)` | `{}` | no |
 | <a name="input_coordinator_config"></a> [coordinator\_config](#input\_coordinator\_config) | Map of the coordinator configuration options | `map(string)` | `{}` | no |
 | <a name="input_coordinator_constraints"></a> [coordinator\_constraints](#input\_coordinator\_constraints) | String listing constraints for the coordinator application | `string` | `"arch=amd64"` | no |
 | <a name="input_coordinator_name"></a> [coordinator\_name](#input\_coordinator\_name) | Name of the Tempo coordinator app | `string` | `"tempo"` | no |
@@ -48,30 +40,11 @@ This is a Terraform module facilitating the deployment of Tempo solution, using 
 | <a name="input_coordinator_revision"></a> [coordinator\_revision](#input\_coordinator\_revision) | Revision number of the coordinator application | `number` | `null` | no |
 | <a name="input_coordinator_storage_directives"></a> [coordinator\_storage\_directives](#input\_coordinator\_storage\_directives) | Map of storage used by the coordinator application, which defaults to 1 GB, allocated by Juju | `map(string)` | `{}` | no |
 | <a name="input_coordinator_units"></a> [coordinator\_units](#input\_coordinator\_units) | Number of Tempo coordinator units | `number` | `1` | no |
-| <a name="input_distributor_config"></a> [distributor\_config](#input\_distributor\_config) | Map of the distributor worker configuration options | `map(string)` | `{}` | no |
-| <a name="input_distributor_name"></a> [distributor\_name](#input\_distributor\_name) | Name of the Tempo distributor app | `string` | `"tempo-distributor"` | no |
-| <a name="input_distributor_units"></a> [distributor\_units](#input\_distributor\_units) | Number of Tempo worker units with distributor role | `number` | `1` | no |
-| <a name="input_distributor_worker_storage_directives"></a> [distributor\_worker\_storage\_directives](#input\_distributor\_worker\_storage\_directives) | Map of storage used by the distributor worker application, which defaults to 1 GB, allocated by Juju | `map(string)` | `{}` | no |
-| <a name="input_ingester_config"></a> [ingester\_config](#input\_ingester\_config) | Map of the ingester worker configuration options | `map(string)` | `{}` | no |
-| <a name="input_ingester_name"></a> [ingester\_name](#input\_ingester\_name) | Name of the Tempo ingester app | `string` | `"tempo-ingester"` | no |
-| <a name="input_ingester_units"></a> [ingester\_units](#input\_ingester\_units) | Number of Tempo worker units with ingester role | `number` | `1` | no |
-| <a name="input_ingester_worker_storage_directives"></a> [ingester\_worker\_storage\_directives](#input\_ingester\_worker\_storage\_directives) | Map of storage used by the ingester worker application, which defaults to 1 GB, allocated by Juju | `map(string)` | `{}` | no |
-| <a name="input_metrics_generator_config"></a> [metrics\_generator\_config](#input\_metrics\_generator\_config) | Map of the metrics-generator worker configuration options | `map(string)` | `{}` | no |
-| <a name="input_metrics_generator_name"></a> [metrics\_generator\_name](#input\_metrics\_generator\_name) | Name of the Tempo metrics-generator app | `string` | `"tempo-metrics-generator"` | no |
-| <a name="input_metrics_generator_units"></a> [metrics\_generator\_units](#input\_metrics\_generator\_units) | Number of Tempo worker units with metrics-generator role | `number` | `1` | no |
-| <a name="input_metrics_generator_worker_storage_directives"></a> [metrics\_generator\_worker\_storage\_directives](#input\_metrics\_generator\_worker\_storage\_directives) | Map of storage used by the metrics-generator worker application, which defaults to 1 GB, allocated by Juju | `map(string)` | `{}` | no |
 | <a name="input_model_uuid"></a> [model\_uuid](#input\_model\_uuid) | Reference to an existing model resource or data source for the model to deploy to | `string` | n/a | yes |
-| <a name="input_querier_config"></a> [querier\_config](#input\_querier\_config) | Map of the querier worker configuration options | `map(string)` | `{}` | no |
-| <a name="input_querier_name"></a> [querier\_name](#input\_querier\_name) | Name of the Tempo querier app | `string` | `"tempo-querier"` | no |
-| <a name="input_querier_units"></a> [querier\_units](#input\_querier\_units) | Number of Tempo worker units with querier role | `number` | `1` | no |
-| <a name="input_querier_worker_storage_directives"></a> [querier\_worker\_storage\_directives](#input\_querier\_worker\_storage\_directives) | Map of storage used by the querier worker application, which defaults to 1 GB, allocated by Juju | `map(string)` | `{}` | no |
-| <a name="input_query_frontend_config"></a> [query\_frontend\_config](#input\_query\_frontend\_config) | Map of the query-frontend worker configuration options | `map(string)` | `{}` | no |
-| <a name="input_query_frontend_name"></a> [query\_frontend\_name](#input\_query\_frontend\_name) | Name of the Tempo query-frontend app | `string` | `"tempo-query-frontend"` | no |
-| <a name="input_query_frontend_units"></a> [query\_frontend\_units](#input\_query\_frontend\_units) | Number of Tempo worker units with query-frontend role | `number` | `1` | no |
-| <a name="input_query_frontend_worker_storage_directives"></a> [query\_frontend\_worker\_storage\_directives](#input\_query\_frontend\_worker\_storage\_directives) | Map of storage used by the query-frontend worker application, which defaults to 1 GB, allocated by Juju | `map(string)` | `{}` | no |
-| <a name="input_s3_access_key"></a> [s3\_access\_key](#input\_s3\_access\_key) | S3 access-key credential | `string` | n/a | yes |
+| <a name="input_s3_access_key"></a> [s3\_access\_key](#input\_s3\_access\_key) | S3 access-key credential. Set to null (along with s3\_endpoint and s3\_secret\_key) to skip deploying the S3 integrator. | `string` | `null` | no |
 | <a name="input_s3_bucket"></a> [s3\_bucket](#input\_s3\_bucket) | Bucket name | `string` | `"tempo"` | no |
-| <a name="input_s3_endpoint"></a> [s3\_endpoint](#input\_s3\_endpoint) | S3 endpoint | `string` | n/a | yes |
+| <a name="input_s3_endpoint"></a> [s3\_endpoint](#input\_s3\_endpoint) | S3 endpoint. When null, the S3 integrator is not deployed and the caller must handle storage integration externally. | `string` | `null` | no |
+| <a name="input_s3_integrator_base"></a> [s3\_integrator\_base](#input\_s3\_integrator\_base) | The operating system on which to deploy. E.g. ubuntu@26.04. Check Charmhub for per-charm base support. | `string` | `"ubuntu@24.04"` | no |
 | <a name="input_s3_integrator_channel"></a> [s3\_integrator\_channel](#input\_s3\_integrator\_channel) | Channel that the s3-integrator application is deployed from | `string` | `"2/stable"` | no |
 | <a name="input_s3_integrator_config"></a> [s3\_integrator\_config](#input\_s3\_integrator\_config) | Map of the s3-integrator configuration options | `map(string)` | `{}` | no |
 | <a name="input_s3_integrator_constraints"></a> [s3\_integrator\_constraints](#input\_s3\_integrator\_constraints) | String listing constraints for the s3-integrator application | `string` | `"arch=amd64"` | no |
@@ -79,15 +52,15 @@ This is a Terraform module facilitating the deployment of Tempo solution, using 
 | <a name="input_s3_integrator_revision"></a> [s3\_integrator\_revision](#input\_s3\_integrator\_revision) | Revision number of the s3-integrator application | `number` | `null` | no |
 | <a name="input_s3_integrator_storage_directives"></a> [s3\_integrator\_storage\_directives](#input\_s3\_integrator\_storage\_directives) | Map of storage used by the s3-integrator application, which defaults to 1 GB, allocated by Juju | `map(string)` | `{}` | no |
 | <a name="input_s3_integrator_units"></a> [s3\_integrator\_units](#input\_s3\_integrator\_units) | Number of S3 integrator units | `number` | `1` | no |
-| <a name="input_s3_secret_key"></a> [s3\_secret\_key](#input\_s3\_secret\_key) | S3 secret-key credential | `string` | n/a | yes |
-| <a name="input_worker_constraints"></a> [worker\_constraints](#input\_worker\_constraints) | String listing constraints for the worker application | `string` | `"arch=amd64"` | no |
+| <a name="input_s3_secret_key"></a> [s3\_secret\_key](#input\_s3\_secret\_key) | S3 secret-key credential. Set to null (along with s3\_endpoint and s3\_access\_key) to skip deploying the S3 integrator. | `string` | `null` | no |
 | <a name="input_worker_resources"></a> [worker\_resources](#input\_worker\_resources) | The worker application's resources i.e., a resource revision number from CharmHub or a custom OCI image resource | `map(string)` | `{}` | no |
 | <a name="input_worker_revision"></a> [worker\_revision](#input\_worker\_revision) | Revision number of the worker application | `number` | `null` | no |
+| <a name="input_workers"></a> [workers](#input\_workers) | Map of worker roles to deploy. Use either 'all' alone or the five required distributed roles: 'compactor', 'distributor', 'ingester', 'querier', and 'query-frontend'. 'metrics-generator' is optional in distributed mode and included by default. Each application is deployed with at least one unit. | <pre>map(object({<br/>    units              = optional(number, 1)<br/>    config             = optional(map(string), {})<br/>    constraints        = optional(string, "arch=amd64")<br/>    storage_directives = optional(map(string), {})<br/>    app_name           = optional(string)<br/>  }))</pre> | <pre>{<br/>  "compactor": {},<br/>  "distributor": {},<br/>  "ingester": {},<br/>  "metrics-generator": {},<br/>  "querier": {},<br/>  "query-frontend": {}<br/>}</pre> | no |
 
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_app_names"></a> [app\_names](#output\_app\_names) | All application names which make up this product module |
 | <a name="output_provides"></a> [provides](#output\_provides) | All Juju integration endpoints where the charm is the provider |
 | <a name="output_requires"></a> [requires](#output\_requires) | All Juju integration endpoints where the charm is the requirer |
@@ -95,13 +68,107 @@ This is a Terraform module facilitating the deployment of Tempo solution, using 
 
 ## Usage
 
-### Basic usage
+The examples use `juju_model.cos.uuid` to reference a Juju model managed by the caller. Set `channel` to a supported
+`dev/` channel for both Tempo charms.
 
-Users should ensure that Terraform is aware of the `juju_model` dependency of the charm module.
+### Microservices deployment (default)
 
-To deploy this module with its needed dependency, you can run `terraform apply -var="model_uuid=<MODEL_UUID>" -auto-approve`. This would deploy all Tempo components in the same model.
+By default, Tempo deploys one worker application with one unit for each of six roles: `compactor`, `distributor`,
+`ingester`, `metrics-generator`, `querier`, and `query-frontend`. To customize unit counts or omit the optional
+`metrics-generator`, set `workers` explicitly and include all five required roles:
 
-### Microservice deployment
+```hcl
+module "tempo" {
+  source     = "git::https://github.com/canonical/tempo-operators//terraform"
+  model_uuid = juju_model.cos.uuid
+  channel    = "dev/edge"
 
-By default, this Terraform module will deploy each Tempo worker with `1` unit. To configure the module to run `x` units of any worker role, you can run `terraform apply -var="model_uuid=<MODEL_UUID>" -var="<ROLE>_units=<x>" -auto-approve`.
-See [Tempo worker roles](https://discourse.charmhub.io/t/tempo-worker-roles/15484) for the recommended scale for each role.
+  workers = {
+    compactor        = {}
+    distributor      = {}
+    ingester         = { units = 3 }
+    querier          = { units = 2 }
+    "query-frontend" = {}
+  }
+
+  s3_endpoint   = var.s3_endpoint
+  s3_access_key = var.s3_access_key
+  s3_secret_key = var.s3_secret_key
+}
+```
+
+The S3 inputs in this example come from the caller. Supply all three to let this module deploy and configure an
+`s3-integrator` for an existing bucket. The default bucket is `tempo`. Terraform must know `s3_endpoint` at plan time to
+decide whether to deploy the integrator.
+
+See [Tempo worker roles](https://discourse.charmhub.io/t/tempo-worker-roles/15484) for recommended unit counts. To generate
+metrics from traces, integrate a Prometheus-compatible remote-write endpoint with the coordinator's `send-remote-write`
+endpoint.
+
+### Monolithic deployment
+
+For one worker application running Tempo's scalable single binary, set `workers` to `all` alone. You can scale the
+application by changing its unit count:
+
+```hcl
+workers = {
+  all = { units = 3 }
+}
+```
+
+Each worker application needs a positive integer unit count. The module sets the charm's `role-*` options based on the
+keys in `workers`; do not set those options in a worker's `config`.
+
+### External storage integration
+
+Leave `s3_endpoint`, `s3_access_key`, and `s3_secret_key` unset to skip the module-managed integrator. Tempo still needs
+an S3 relation to function. Integrate the coordinator with a separately managed S3 credentials provider. For a provider
+in the same model, use a `juju_integration` like this. The example assumes an existing
+[SeaweedFS](https://github.com/sed-i/seaweedfs-k8s-operator) application as a test provider only; the module does not
+deploy it.
+
+```hcl
+module "tempo" {
+  source     = "git::https://github.com/canonical/tempo-operators//terraform"
+  model_uuid = juju_model.cos.uuid
+  channel    = "dev/edge"
+
+  workers = {
+    all = {}
+  }
+}
+
+resource "juju_integration" "tempo_storage" {
+  model_uuid = juju_model.cos.uuid
+
+  application {
+    name     = "seaweedfs"
+    endpoint = "s3-credentials"
+  }
+
+  application {
+    name     = module.tempo.app_names.tempo_coordinator
+    endpoint = module.tempo.requires.s3
+  }
+}
+```
+
+Alternatively, integrate the applications manually in Juju after deploying the module:
+
+- **Same model:** Integrate the storage provider's `s3-credentials` endpoint with the coordinator's `s3` endpoint in that
+  model.
+- **Different models on the same controller:** Offer the provider's `s3-credentials` endpoint from its model. Consume the
+  offer in the Tempo model, then integrate the consumed application's endpoint with the coordinator's `s3` endpoint.
+
+Verify the relation with `juju status --relations` in the Tempo model.
+
+## Upgrading from per-role inputs
+
+Use Terraform 1.9 or newer. Replace any `<role>_name`, `<role>_units`, `<role>_config`, and
+`<role>_worker_storage_directives` inputs with `app_name`, `units`, `config`, and `storage_directives` under that role in
+`workers`. If you set `worker_constraints`, copy it to `constraints` on each worker entry. Use hyphens in role names
+(`query-frontend` and `metrics-generator`), even though `app_names` still uses underscores in its output keys.
+
+Keep the same roles, app names, and S3 inputs if you want to keep the existing applications and integrations. Terraform
+moves their state to the new addresses. Review `terraform plan` before applying, especially if you are changing topology
+or switching to externally managed storage, since those changes can remove existing resources.

@@ -46,19 +46,91 @@ variable "s3_bucket" {
 }
 
 variable "s3_access_key" {
-  description = "S3 access-key credential"
+  description = "S3 access-key credential. Set to null (along with s3_endpoint and s3_secret_key) to skip deploying the S3 integrator."
   type        = string
+  default     = null
 }
 
 variable "s3_secret_key" {
-  description = "S3 secret-key credential"
+  description = "S3 secret-key credential. Set to null (along with s3_endpoint and s3_access_key) to skip deploying the S3 integrator."
   type        = string
   sensitive   = true
+  default     = null
 }
 
 variable "s3_endpoint" {
-  description = "S3 endpoint"
+  description = "S3 endpoint. When null, the S3 integrator is not deployed and the caller must handle storage integration externally."
   type        = string
+  default     = null
+
+  validation {
+    condition = (
+      (var.s3_endpoint == null && var.s3_access_key == null && var.s3_secret_key == null) ||
+      (var.s3_endpoint != null && var.s3_access_key != null && var.s3_secret_key != null)
+    )
+    error_message = "s3_endpoint, s3_access_key, and s3_secret_key must all be set or all be null."
+  }
+}
+
+# -------------- # Workers --------------
+
+variable "workers" {
+  description = "Map of worker roles to deploy. Use either 'all' alone or the five required distributed roles: 'compactor', 'distributor', 'ingester', 'querier', and 'query-frontend'. 'metrics-generator' is optional in distributed mode and included by default. Each application is deployed with at least one unit."
+  type = map(object({
+    units              = optional(number, 1)
+    config             = optional(map(string), {})
+    constraints        = optional(string, "arch=amd64")
+    storage_directives = optional(map(string), {})
+    app_name           = optional(string)
+  }))
+  default = {
+    compactor           = {}
+    distributor         = {}
+    ingester            = {}
+    "metrics-generator" = {}
+    querier             = {}
+    "query-frontend"    = {}
+  }
+
+  validation {
+    condition     = length(var.workers) >= 1
+    error_message = "At least one worker role must be specified."
+  }
+
+  validation {
+    condition     = alltrue([for role in keys(var.workers) : contains(["all", "compactor", "distributor", "ingester", "metrics-generator", "querier", "query-frontend"], role)])
+    error_message = "Worker keys must be one of: all, compactor, distributor, ingester, metrics-generator, querier, query-frontend."
+  }
+
+  validation {
+    condition     = !(contains(keys(var.workers), "all") && length(var.workers) > 1)
+    error_message = "When using role 'all', no other worker roles may be specified."
+  }
+
+  validation {
+    condition     = contains(keys(var.workers), "all") || alltrue([for role in ["compactor", "distributor", "ingester", "querier", "query-frontend"] : contains(keys(var.workers), role)])
+    error_message = "Distributed workers must include compactor, distributor, ingester, querier, and query-frontend."
+  }
+
+  validation {
+    condition     = alltrue([for worker in values(var.workers) : worker.units >= 1 && floor(worker.units) == worker.units])
+    error_message = "The number of units for each worker must be a positive integer."
+  }
+
+  validation {
+    condition     = length(distinct([for worker in values(var.workers) : worker.app_name if worker.app_name != null])) == length([for worker in values(var.workers) : worker.app_name if worker.app_name != null])
+    error_message = "Worker app_name overrides must be unique."
+  }
+
+  validation {
+    condition     = alltrue([for worker in values(var.workers) : alltrue([for key in keys(worker.config) : !startswith(key, "role-")])])
+    error_message = "Worker config must not set role-* options; worker role topology is controlled by var.workers."
+  }
+
+  validation {
+    condition     = !(var.anti_affinity && anytrue([for worker in values(var.workers) : worker.constraints != "arch=amd64"]))
+    error_message = "Setting both custom worker constraints and anti-affinity to true is not allowed."
+  }
 }
 
 # -------------- # App Names --------------
@@ -67,42 +139,6 @@ variable "coordinator_name" {
   description = "Name of the Tempo coordinator app"
   type        = string
   default     = "tempo"
-}
-
-variable "querier_name" {
-  description = "Name of the Tempo querier app"
-  type        = string
-  default     = "tempo-querier"
-}
-
-variable "query_frontend_name" {
-  description = "Name of the Tempo query-frontend app"
-  type        = string
-  default     = "tempo-query-frontend"
-}
-
-variable "ingester_name" {
-  description = "Name of the Tempo ingester app"
-  type        = string
-  default     = "tempo-ingester"
-}
-
-variable "distributor_name" {
-  description = "Name of the Tempo distributor app"
-  type        = string
-  default     = "tempo-distributor"
-}
-
-variable "compactor_name" {
-  description = "Name of the Tempo compactor app"
-  type        = string
-  default     = "tempo-compactor"
-}
-
-variable "metrics_generator_name" {
-  description = "Name of the Tempo metrics-generator app"
-  type        = string
-  default     = "tempo-metrics-generator"
 }
 
 variable "s3_integrator_name" {
@@ -115,42 +151,6 @@ variable "s3_integrator_name" {
 
 variable "coordinator_config" {
   description = "Map of the coordinator configuration options"
-  type        = map(string)
-  default     = {}
-}
-
-variable "querier_config" {
-  description = "Map of the querier worker configuration options"
-  type        = map(string)
-  default     = {}
-}
-
-variable "query_frontend_config" {
-  description = "Map of the query-frontend worker configuration options"
-  type        = map(string)
-  default     = {}
-}
-
-variable "ingester_config" {
-  description = "Map of the ingester worker configuration options"
-  type        = map(string)
-  default     = {}
-}
-
-variable "distributor_config" {
-  description = "Map of the distributor worker configuration options"
-  type        = map(string)
-  default     = {}
-}
-
-variable "compactor_config" {
-  description = "Map of the compactor worker configuration options"
-  type        = map(string)
-  default     = {}
-}
-
-variable "metrics_generator_config" {
-  description = "Map of the metrics-generator worker configuration options"
   type        = map(string)
   default     = {}
 }
@@ -177,17 +177,6 @@ variable "coordinator_constraints" {
 
   validation {
     condition     = !(var.anti_affinity && var.coordinator_constraints != "arch=amd64")
-    error_message = "Setting both custom charm constraints and anti-affinity to true is not allowed."
-  }
-}
-
-variable "worker_constraints" {
-  description = "String listing constraints for the worker application"
-  type        = string
-  default     = "arch=amd64"
-
-  validation {
-    condition     = !(var.anti_affinity && var.worker_constraints != "arch=amd64")
     error_message = "Setting both custom charm constraints and anti-affinity to true is not allowed."
   }
 }
@@ -245,42 +234,6 @@ variable "coordinator_storage_directives" {
   default     = {}
 }
 
-variable "compactor_worker_storage_directives" {
-  description = "Map of storage used by the compactor worker application, which defaults to 1 GB, allocated by Juju"
-  type        = map(string)
-  default     = {}
-}
-
-variable "distributor_worker_storage_directives" {
-  description = "Map of storage used by the distributor worker application, which defaults to 1 GB, allocated by Juju"
-  type        = map(string)
-  default     = {}
-}
-
-variable "ingester_worker_storage_directives" {
-  description = "Map of storage used by the ingester worker application, which defaults to 1 GB, allocated by Juju"
-  type        = map(string)
-  default     = {}
-}
-
-variable "metrics_generator_worker_storage_directives" {
-  description = "Map of storage used by the metrics-generator worker application, which defaults to 1 GB, allocated by Juju"
-  type        = map(string)
-  default     = {}
-}
-
-variable "querier_worker_storage_directives" {
-  description = "Map of storage used by the querier worker application, which defaults to 1 GB, allocated by Juju"
-  type        = map(string)
-  default     = {}
-}
-
-variable "query_frontend_worker_storage_directives" {
-  description = "Map of storage used by the query-frontend worker application, which defaults to 1 GB, allocated by Juju"
-  type        = map(string)
-  default     = {}
-}
-
 variable "s3_integrator_storage_directives" {
   description = "Map of storage used by the s3-integrator application, which defaults to 1 GB, allocated by Juju"
   type        = map(string)
@@ -289,72 +242,13 @@ variable "s3_integrator_storage_directives" {
 
 # -------------- # Units Per App --------------
 
-variable "compactor_units" {
-  description = "Number of Tempo worker units with compactor role"
-  type        = number
-  default     = 1
-  validation {
-    condition     = var.compactor_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
-  }
-}
-
-variable "distributor_units" {
-  description = "Number of Tempo worker units with distributor role"
-  type        = number
-  default     = 1
-  validation {
-    condition     = var.distributor_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
-  }
-}
-
-variable "ingester_units" {
-  description = "Number of Tempo worker units with ingester role"
-  type        = number
-  default     = 1
-  validation {
-    condition     = var.ingester_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
-  }
-}
-
-variable "metrics_generator_units" {
-  description = "Number of Tempo worker units with metrics-generator role"
-  type        = number
-  default     = 1
-  validation {
-    condition     = var.metrics_generator_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
-  }
-}
-
 variable "coordinator_units" {
   description = "Number of Tempo coordinator units"
   type        = number
   default     = 1
   validation {
-    condition     = var.coordinator_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
-  }
-}
-
-variable "querier_units" {
-  description = "Number of Tempo worker units with querier role"
-  type        = number
-  default     = 1
-  validation {
-    condition     = var.querier_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
-  }
-}
-variable "query_frontend_units" {
-  description = "Number of Tempo worker units with query-frontend role"
-  type        = number
-  default     = 1
-  validation {
-    condition     = var.query_frontend_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
+    condition     = var.coordinator_units >= 1 && floor(var.coordinator_units) == var.coordinator_units
+    error_message = "The number of units must be a positive integer."
   }
 }
 
@@ -363,7 +257,7 @@ variable "s3_integrator_units" {
   type        = number
   default     = 1
   validation {
-    condition     = var.s3_integrator_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
+    condition     = var.s3_integrator_units >= 1 && floor(var.s3_integrator_units) == var.s3_integrator_units
+    error_message = "The number of units must be a positive integer."
   }
 }
