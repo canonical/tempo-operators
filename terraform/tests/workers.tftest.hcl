@@ -47,7 +47,7 @@ run "monolithic_mode" {
     workers = {
       all = {
         units              = 3
-        config             = { "log-level" = "debug" }
+        config             = { "cpu_limit" = "500m" }
         storage_directives = { "wal" = "30G" }
       }
     }
@@ -71,7 +71,7 @@ run "monolithic_mode" {
   assert {
     condition = module.tempo_worker["all"].config == tomap({
       "role-all"  = "true"
-      "log-level" = "debug"
+      "cpu_limit" = "500m"
     })
     error_message = "Expected the monolithic application to enable role-all and apply the supplied config."
   }
