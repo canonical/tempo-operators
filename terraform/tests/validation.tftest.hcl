@@ -147,6 +147,47 @@ run "duplicate_worker_app_name" {
   }
 }
 
+run "worker_app_name_collides_with_default" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    workers = {
+      compactor        = { app_name = "tempo-ingester" }
+      distributor      = {}
+      ingester         = {}
+      querier          = {}
+      "query-frontend" = {}
+    }
+  }
+}
+
+run "worker_app_name_collides_with_coordinator" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    coordinator_name = "my-tempo"
+    workers = {
+      all = { app_name = "my-tempo" }
+    }
+  }
+}
+
+run "worker_app_name_collides_with_s3_integrator" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    s3_endpoint   = "https://s3.example.com"
+    s3_access_key = "access-key"
+    s3_secret_key = "secret-key"
+    workers = {
+      all = { app_name = "tempo-s3-integrator" }
+    }
+  }
+}
+
 run "negative_worker_units" {
   command         = plan
   expect_failures = [var.workers]

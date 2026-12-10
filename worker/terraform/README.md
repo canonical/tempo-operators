@@ -42,8 +42,10 @@ No modules.
 | Name | Description |
 | ---- | ----------- |
 | <a name="output_app_name"></a> [app\_name](#output\_app\_name) | n/a |
+| <a name="output_config"></a> [config](#output\_config) | Configuration applied to the worker application |
 | <a name="output_provides"></a> [provides](#output\_provides) | n/a |
 | <a name="output_requires"></a> [requires](#output\_requires) | n/a |
+| <a name="output_storage_directives"></a> [storage\_directives](#output\_storage\_directives) | Storage directives applied to the worker application |
 | <a name="output_units"></a> [units](#output\_units) | Number of units for the worker application |
 <!-- END_TF_DOCS -->
 

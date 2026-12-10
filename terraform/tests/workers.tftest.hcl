@@ -45,7 +45,11 @@ run "monolithic_mode" {
 
   variables {
     workers = {
-      all = { units = 3 }
+      all = {
+        units              = 3
+        config             = { "log-level" = "debug" }
+        storage_directives = { "wal" = "30G" }
+      }
     }
   }
 
@@ -62,6 +66,19 @@ run "monolithic_mode" {
   assert {
     condition     = length(local.worker_role_config["all"]) == 1 && local.worker_role_config["all"]["role-all"] == "true"
     error_message = "Monolithic mode must explicitly enable role-all without enabling any other role flags."
+  }
+
+  assert {
+    condition = module.tempo_worker["all"].config == tomap({
+      "role-all"  = "true"
+      "log-level" = "debug"
+    })
+    error_message = "Expected the monolithic application to enable role-all and apply the supplied config."
+  }
+
+  assert {
+    condition     = module.tempo_worker["all"].storage_directives == tomap({ "wal" = "30G" })
+    error_message = "Expected the monolithic application to apply the supplied storage directives."
   }
 }
 
