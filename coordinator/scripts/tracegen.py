@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.8"
+# requires-python = "~=3.14.0"
 # dependencies = [
 #   "protobuf==3.20.*",
 #   "opentelemetry-exporter-otlp-proto-http==1.21.0",

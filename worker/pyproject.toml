@@ -45,7 +45,7 @@ asyncio_mode = "auto"
 # Formatting tools configuration
 [tool.black]
 line-length = 99
-target-version = ["py38"]
+target-version = ["py314"]
 
 # Linting tools configuration
 [lint]
@@ -74,7 +74,7 @@ convention = "google"
 
 [tool.pyright]
 include = ["src"]
-pythonVersion = "3.8"
+pythonVersion = "3.14"
 pythonPlatform = "Linux"
 
 [tool.ruff.lint]
