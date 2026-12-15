@@ -25,6 +25,7 @@ dev = [
     "pytest-cov",
     "coverage[toml]",
     "ops[testing,tracing]",
+    "opentelemetry-exporter-otlp-proto-http",
 
 #   INTEGRATION TESTS
     "jubilant",
