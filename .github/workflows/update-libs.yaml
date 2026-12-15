@@ -7,8 +7,10 @@ on:
     - cron: "0 0,4,8,12,16,20 * * *"
 
 jobs:
+  # The shared workflow uses Canonical's Noctua credentials to publish updates.
   update-lib-coordinator:
     name: Check libraries
+    if: github.repository == 'canonical/tempo-operators'
     uses: canonical/observability/.github/workflows/charm-update-libs.yaml@v2
     secrets: inherit
     with:
@@ -16,6 +18,7 @@ jobs:
       git-branch: chore/auto-libs/coordinator
   update-lib-worker:
     name: Check libraries
+    if: github.repository == 'canonical/tempo-operators'
     uses: canonical/observability/.github/workflows/charm-update-libs.yaml@v2
     secrets: inherit
     with:
