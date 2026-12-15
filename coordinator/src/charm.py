@@ -47,13 +47,17 @@ from charms.istio_ingress_k8s.v0.istio_ingress_route import (
     Listener,
     ProtocolType,
 )
-from charms.istio_beacon_k8s.v0.service_mesh import (
+from charmlibs.interfaces.service_mesh import (
     AppPolicy,
     UnitPolicy,
     Endpoint,
     Method,
 )
 from coordinated_workers.coordinator import Coordinator
+from coordinated_workers.helpers import (
+    NON_RECONCILABLE_EVENTS,
+    VALID_CLIENT_MAX_BODY_SIZE_REGEX,
+)
 from charmlibs.nginx_k8s import NginxConfig, TLSConfigManager
 
 CA_CERT_PATH = TLSConfigManager.CA_CERT_PATH
@@ -66,7 +70,7 @@ from cosl.interfaces.utils import DatabagModel
 from ops import CollectStatusEvent
 from ops.charm import CharmBase
 
-from tempo import Tempo
+from tempo import INGESTION_LIMIT_OPTIONS, IngestionLimits, Tempo
 from tempo_config import TEMPO_ROLES_CONFIG, TempoRole
 from nginx_config import upstreams, server_ports_to_locations
 from cosl.reconciler import all_events, observe_events
@@ -111,11 +115,11 @@ class TempoCoordinator(Coordinator):
             if self.charm_tracing.is_ready()
             else None
         )
-        # else, we send to localhost
+        # else, we send to our own hostname
         tls_config = self.tls_config
         endpoint = (
             endpoint
-            or f"http{'s' if tls_config else ''}://localhost:{Tempo.otlp_http_receiver_port}"
+            or f"http{'s' if tls_config else ''}://{self.hostname}:{Tempo.otlp_http_receiver_port}"
         )
 
         url = endpoint + "/v1/traces"
@@ -160,6 +164,7 @@ class TempoCoordinatorCharm(CharmBase):
             retention_period_hours=self._trace_retention_period_hours,
             remote_write_endpoints=self._remote_write_endpoints,
             reporting_enabled=bool(self.config["reporting_enabled"]),
+            ingestion_limits=self._ingestion_limits,
         )
 
         # keep this above the coordinator definition
@@ -201,11 +206,9 @@ class TempoCoordinatorCharm(CharmBase):
                 server_ports_to_locations=server_ports_to_locations(
                     requested_receiver_ports=requested_receiver_ports
                 ),
+                client_max_body_size=self._client_max_body_size,
             ),
             workers_config=self.tempo.config,
-            # set the resource request for the nginx container
-            resources_requests=self.get_resources_requests,
-            container_name="nginx",
             remote_write_endpoints=self._remote_write_endpoints,  # type: ignore
             worker_ports=self._get_worker_ports,
             workload_tracing_protocols=["otlp_http"],
@@ -265,8 +268,12 @@ class TempoCoordinatorCharm(CharmBase):
             self.on.list_receivers_action, self._on_list_receivers_action
         )
 
-        # do this regardless of what event we are processing
-        observe_events(self, all_events, self._reconcile)
+        # Register (rather than directly call) our own reconcile. Observers run in
+        # registration order, and Coordinator's reconcile was registered first (it publishes
+        # the worker config and reconciles nginx), so it always runs before ours.
+        observe_events(
+            self, all_events.difference(NON_RECONCILABLE_EVENTS), self._reconcile
+        )
 
     ######################
     # UTILITY PROPERTIES #
@@ -351,6 +358,14 @@ class TempoCoordinatorCharm(CharmBase):
     def hostname(self) -> str:
         """Unit's hostname."""
         return socket.getfqdn()
+
+    @property
+    def _client_max_body_size(self) -> str:
+        """Return the configured client_max_body_size, falling back to nginx's default if invalid."""
+        client_max_body_size = cast(str, self.config.get("client_max_body_size", "1m"))
+        if VALID_CLIENT_MAX_BODY_SIZE_REGEX.match(client_max_body_size):
+            return client_max_body_size
+        return "1m"
 
     @property
     def app_hostname(self) -> str:
@@ -503,6 +518,18 @@ class TempoCoordinatorCharm(CharmBase):
     def _on_collect_status(self, e: CollectStatusEvent):
         # add Tempo coordinator-specific statuses
 
+        if not VALID_CLIENT_MAX_BODY_SIZE_REGEX.match(
+            client_max_body_size := cast(
+                str, self.config.get("client_max_body_size", "1m")
+            )
+        ):
+            logger.error("Invalid client_max_body_size: %s", client_max_body_size)
+            e.add_status(
+                ops.BlockedStatus(
+                    f"Invalid client_max_body_size={client_max_body_size}. See debug-log"
+                )
+            )
+
         # block if multiple ingresses are configured
         if self._has_multiple_ingresses:
             e.add_status(
@@ -618,6 +645,27 @@ class TempoCoordinatorCharm(CharmBase):
         """Trace retention period for the compactor."""
         # if unset, defaults to 30 days
         return cast(int, self.config["retention-period"])
+
+    @property
+    def _ingestion_limits(self) -> IngestionLimits:
+        """Ingestion limits from the charm config.
+
+        An out-of-range value is logged and left out (None), so Tempo uses its own default for it.
+        """
+        fields: Dict[str, Optional[int]] = {}
+        for option, (field, minimum) in INGESTION_LIMIT_OPTIONS.items():
+            value = int(self.config[option])
+            if value < minimum:
+                logger.warning(
+                    "ignoring %s=%d: it must be at least %d. Tempo uses its default.",
+                    option,
+                    value,
+                    minimum,
+                )
+                fields[field] = None
+            else:
+                fields[field] = value
+        return IngestionLimits(**fields)
 
     def server_ca_cert(self) -> Optional[str]:
         """For charm tracing."""
@@ -778,7 +826,9 @@ class TempoCoordinatorCharm(CharmBase):
                 if peer_data:
                     urls.append(to_url(peer_data.fqdn))
 
-        return urls
+        # `peers.units` is an unordered set: sort (self included) so that the output
+        # is identical across hooks and units, avoiding spurious relation-changed events
+        return sorted(urls, key=lambda server: server["url"])
 
     def get_receiver_url(self, protocol: ReceiverProtocol):
         """Return the receiver endpoint URL based on the protocol.
@@ -811,10 +861,6 @@ class TempoCoordinatorCharm(CharmBase):
         except (CalledProcessError, IndexError):
             return False
         return out == "ready"
-
-    def get_resources_requests(self, _) -> Dict[str, str]:
-        """Returns a dictionary for the "requests" portion of the resources requirements."""
-        return {"cpu": "50m", "memory": "100Mi"}
 
     def _remote_write_endpoints(self) -> List[Dict[str, str]]:
         """Return a sorted list of remote-write endpoints."""

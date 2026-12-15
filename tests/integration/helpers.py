@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import shlex
+import socket
 import subprocess
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,7 +14,7 @@ import yaml
 from jubilant import Juju, all_active, all_agents_idle
 from lightkube import Client
 from lightkube.generic_resource import create_namespaced_resource
-from tenacity import retry, stop_after_attempt, wait_fixed
+from tenacity import before_sleep_log, retry, stop_after_attempt, wait_fixed
 
 logger = logging.getLogger(__name__)
 
@@ -71,8 +72,8 @@ def get_resources(root: Path | str = "./") -> dict[str, str] | None:
 
 
 CI_TRUE_VALUES = {"1", "true", "yes"}
-COORDINATOR_CHARM_FILENAME = "tempo-coordinator-k8s_ubuntu@24.04-amd64.charm"
-WORKER_CHARM_FILENAME = "tempo-worker-k8s_ubuntu@24.04-amd64.charm"
+COORDINATOR_CHARM_FILENAME = "tempo-coordinator-k8s_ubuntu@26.04-amd64.charm"
+WORKER_CHARM_FILENAME = "tempo-worker-k8s_ubuntu@26.04-amd64.charm"
 
 TRACEGEN_SCRIPT_PATH = REPO_ROOT / "coordinator" / "scripts" / "tracegen.py"
 INTEGRATION_TESTERS_CHANNEL = "2/edge"
@@ -152,6 +153,18 @@ def get_app_ip_address(juju: Juju, app_name: str):
 def get_unit_ip_address(juju: Juju, app_name: str, unit_no: int):
     """Return a juju unit's IP address."""
     return juju.status().apps[app_name].units[f"{app_name}/{unit_no}"].address
+
+
+@retry(
+    stop=stop_after_attempt(60),
+    wait=wait_fixed(5),
+    before_sleep=before_sleep_log(logger, logging.INFO),
+    reraise=True,
+)
+def wait_for_tcp_port_open(host: str, port: int):
+    """Block until a TCP connection to host:port succeeds."""
+    with socket.create_connection((host, port), timeout=3):
+        pass
 
 
 def charm_and_channel_and_resources(

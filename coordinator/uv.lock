@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.14.*"
 
 [[package]]
@@ -67,6 +67,21 @@ wheels = [
 ]
 
 [[package]]
+name = "canonical-service-mesh"
+version = "0.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "lightkube" },
+    { name = "ops" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e7/7f/b4227b9e17bd486a8fd99171ae4a865a570ecca531906bfc86849849f765/canonical_service_mesh-0.4.0.tar.gz", hash = "sha256:7f96841a335610ea13c08af3e67d4433ac4cd44c0d07fbb6008e8a998795b0d5", size = 82278, upload-time = "2026-10-30T01:22:40.026Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7d/c4/edf54e295e6aa4da46f4296af9418a3430a43ba7909eb3a0846aabb8ccf7/canonical_service_mesh-0.4.0-py3-none-any.whl", hash = "sha256:4e46df9fe1a5f344164a035048b122a9c7779bbc484901f03162c5a4b414cff1", size = 43854, upload-time = "2026-10-30T01:22:38.513Z" },
+]
+
+[[package]]
 name = "certifi"
 version = "2026.5.20"
 source = { registry = "https://pypi.org/simple" }
@@ -121,6 +136,20 @@ wheels = [
 ]
 
 [[package]]
+name = "charmlibs-interfaces-service-mesh"
+version = "1.0.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "canonical-service-mesh" },
+    { name = "ops" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d3/63/29ce18fbb3335e0a670c326c8e03e8b76d5a52980b3d1c2b6d871ef0f4b1/charmlibs_interfaces_service_mesh-1.0.2.tar.gz", hash = "sha256:30eebe3456f95afaff3cc7efb3c731da065d3c4e9bfde3d135523cd684ac61ac", size = 34652, upload-time = "2026-06-17T10:22:19.326Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f9/1f/718a7ea2bcb78366b309f13cea296e41eecadd0f7ffe26115f9a8958c77f/charmlibs_interfaces_service_mesh-1.0.2-py3-none-any.whl", hash = "sha256:d4b07fadad0e229b27a101ff9eea484eb6073ef4f5efd249ba0fe434582da55f", size = 8389, upload-time = "2026-06-17T10:22:18.159Z" },
+]
+
+[[package]]
 name = "charmlibs-interfaces-tls-certificates"
 version = "1.8.3"
 source = { registry = "https://pypi.org/simple" }
@@ -149,15 +178,15 @@ wheels = [
 
 [[package]]
 name = "charmlibs-nginx-k8s"
-version = "1.0.1"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "crossplane" },
     { name = "ops" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8b/64/4712bd0fbeda002361ef7b5e74bbf695004a29d6f3957d436ab06648b15f/charmlibs_nginx_k8s-1.0.1.tar.gz", hash = "sha256:9dcfeb52b9dbee77d66ab90ee86117d7494889325a2961fc7c55109b3d8dbbe9", size = 38679, upload-time = "2026-06-22T15:23:12.623Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a8/ad/97c8adf3c5233ea70cf39827ca06d5e38610f60312af194109565c972c40/charmlibs_nginx_k8s-1.1.0.tar.gz", hash = "sha256:4c84782a391dde1e2887c85b5a7c994030e83c3bdab76f32553a4440a6bba0d2", size = 39563, upload-time = "2026-11-26T18:46:27.24Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bc/1c/ef9ff46a5cb167ec917a86cfbdcb7bc2a98a8a767efa672bc30920b78dc6/charmlibs_nginx_k8s-1.0.1-py3-none-any.whl", hash = "sha256:8e5246e26aaa6ac749f8cd82db5a1dd30535612961afc7597c75933122c02638", size = 18177, upload-time = "2026-06-22T15:23:11.52Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/f1/d4d842f100a4bc51ccd0a8c33f9cb94f2698ccac26a94c0ec6af01fc3210/charmlibs_nginx_k8s-1.1.0-py3-none-any.whl", hash = "sha256:81da9d66ecd8becfe0b54fbae71206765077e1a1883f8365db20af3769d82070", size = 18338, upload-time = "2026-11-26T18:46:26.035Z" },
 ]
 
 [[package]]
@@ -224,10 +253,12 @@ wheels = [
 
 [[package]]
 name = "coordinated-workers"
-version = "4.1.2"
+version = "5.2.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "canonical-service-mesh" },
     { name = "charmed-service-mesh-helpers" },
+    { name = "charmlibs-interfaces-service-mesh" },
     { name = "charmlibs-interfaces-tls-certificates" },
     { name = "charmlibs-nginx-k8s" },
     { name = "cosl" },
@@ -237,9 +268,9 @@ dependencies = [
     { name = "ops", extra = ["tracing"] },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ed/bb/0fc82becde41211ddd80b93d8b1cc82e8f96208424a56919c99700eda690/coordinated_workers-4.1.2.tar.gz", hash = "sha256:3bb63f98aa66ab0c18d4a1108b7ce1bcd55c4aa55d2c7691fb3ab69dc20569f6", size = 380034, upload-time = "2026-06-24T18:51:38.999Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/dc/61/034b5bc88d2966cc49c69ee617e7ea8d08ef4128add9a7eda05dd7d88ff5/coordinated_workers-5.2.2.tar.gz", hash = "sha256:a341543ea9df538d6e98f7d4bb5f3ef0288077c43cca3c71f0e486971e1ce464", size = 415259, upload-time = "2026-12-07T18:09:20.041Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/29/51/d808f61235edfb750d3d8a4f6549d372967c33213f92a021d061e0c9e28a/coordinated_workers-4.1.2-py3-none-any.whl", hash = "sha256:2e2593d478cd2ffb8c3bf3c415df146e47e006c5914b36e435289841e6db4496", size = 49120, upload-time = "2026-06-24T18:51:37.728Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/0b/0aed41fbd361dde9744621c7106e9e848cd4aa89a0c8e5c82140262d0787/coordinated_workers-5.2.2-py3-none-any.whl", hash = "sha256:aefde7059ab7404972856a8a7830d5c41e3e4b9053294e8bd5d3e7aaed3e355e", size = 48284, upload-time = "2026-12-07T18:09:18.851Z" },
 ]
 
 [[package]]
@@ -623,16 +654,16 @@ wheels = [
 
 [[package]]
 name = "ops"
-version = "3.7.1"
+version = "3.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "opentelemetry-api" },
     { name = "pyyaml" },
     { name = "websocket-client" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/42/60/ad398d889fd03b1b4f950fad54ad4d0cf7a81fde21f9866a8139c8f03684/ops-3.7.1.tar.gz", hash = "sha256:1765bf6d1cff376ea27608542e183b055c89f2c5f54bca602072bcc817195abc", size = 582424, upload-time = "2026-05-28T04:13:43.906Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/03/d87306f7e704a0f75f461d40d6141bfbd1ea38ba329ca0e88f6c3a20cfd5/ops-3.9.0.tar.gz", hash = "sha256:f8fd7fa05359e9fc057663b1a652602f5803db0b37e1bbfe9b63971c54e4b3b3", size = 420379, upload-time = "2026-10-08T05:36:18.184Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ca/20/742e720af65f9ad23ae0cfe140502a10b2e74da6c63773f3999dad793661/ops-3.7.1-py3-none-any.whl", hash = "sha256:559dc6770e551da5f4b9686a5605ed927c140182eb38bcc31c1c531c2f98923a", size = 212723, upload-time = "2026-05-28T04:13:39.845Z" },
+    { url = "https://files.pythonhosted.org/packages/7f/2f/faf83b14fd88c0e5ae26a4f5eb66f06f708fe322223823acfd45f8d32594/ops-3.9.0-py3-none-any.whl", hash = "sha256:2dc7a77edae408886ccd348be590df0e03589dfe5e3e115e238d5746850eed0c", size = 219271, upload-time = "2026-10-08T05:36:14.03Z" },
 ]
 
 [package.optional-dependencies]
@@ -645,21 +676,21 @@ tracing = [
 
 [[package]]
 name = "ops-scenario"
-version = "8.7.1"
+version = "8.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ops" },
     { name = "pyyaml" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4f/06/705b452b9145107978eb0400a1e751839ed1ec59dc152fa45a2e5fba0ea3/ops_scenario-8.7.1.tar.gz", hash = "sha256:25b24c7c612b8e089ad05f24a47c138999d1cc0a2683e0f7c74e0520c7bb6043", size = 78576, upload-time = "2026-05-28T04:13:45.292Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2c/c7/51b9878f732ffb5363ec34c9a078db3f8fbb691c1fc3d225d959d1f9c6c0/ops_scenario-8.9.0.tar.gz", hash = "sha256:08e4aae5d6306f0a0b772c806d6f72d8238e106459303d2fb9288b72cbcc348f", size = 132424, upload-time = "2026-10-08T05:36:19.545Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/15/45/c78501e1b8203207b7c43f62233b9fea3be5015f5230ce53d7deceb5d7a3/ops_scenario-8.7.1-py3-none-any.whl", hash = "sha256:01a8cee03c57a826b2dd9692571731d6307327cace7ac7865d9420e1136e7860", size = 69401, upload-time = "2026-05-28T04:13:41.39Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/f8/2c2d655af358c708e49f8bffa0f40b4fa81e84ad9c234372543f143bc737/ops_scenario-8.9.0-py3-none-any.whl", hash = "sha256:a6ff1ed5d0f71b419cf9aa36c85094afbd4fb44bae0567a151634f8d0dde2351", size = 75885, upload-time = "2026-10-08T05:36:15.641Z" },
 ]
 
 [[package]]
 name = "ops-tracing"
-version = "3.7.1"
+version = "3.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "opentelemetry-api" },
@@ -667,9 +698,9 @@ dependencies = [
     { name = "ops" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b3/a4/f56c5f146cb38a1092b68fe8f29b945b982c3daebfee6854785b60641437/ops_tracing-3.7.1.tar.gz", hash = "sha256:fc433a58c868d36a64fe708ef8c9318ec925af7908490057ce6274c116f49af8", size = 28599, upload-time = "2026-05-28T04:13:46.306Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/65/74/f328894681d67b225107323a65ad115560c642ab7b28909b125f56a67516/ops_tracing-3.9.0.tar.gz", hash = "sha256:ca49fe32e5b86b55fd8ea600b2edd0cd02fbc5c88320d3befe9fde846546eac0", size = 33738, upload-time = "2026-10-08T05:36:20.792Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d5/3c/eed4b9c677050b211c60d64128226ba8e5f48a767f86eaf46486f883e727/ops_tracing-3.7.1-py3-none-any.whl", hash = "sha256:6b7a74e61477e0e47b42460aafc1669dfee98ec2e4a2f0360f0b86e8e6c49c3f", size = 31444, upload-time = "2026-05-28T04:13:42.546Z" },
+    { url = "https://files.pythonhosted.org/packages/43/09/66dbaed3e0ca6b83a8561e979fa6eeaf2d2bb20daee6e3497db0972c1bc2/ops_tracing-3.9.0-py3-none-any.whl", hash = "sha256:3046311e3cb5de95147c953c945d6186cb78a1af42ed4ebe775720024065b2f1", size = 33293, upload-time = "2026-10-08T05:36:16.963Z" },
 ]
 
 [[package]]
@@ -829,16 +860,12 @@ wheels = [
 [[package]]
 name = "pytest-interface-tester"
 version = "3.4.1"
-source = { registry = "https://pypi.org/simple" }
+source = { git = "https://github.com/canonical/pytest-interface-tester?rev=ec9e76e#ec9e76ef74b423cd1309a8ca1c5615da13bacc97" }
 dependencies = [
     { name = "ops-scenario" },
     { name = "pydantic" },
     { name = "pytest" },
     { name = "typer" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/58/ca/55ec97b38985e63c5f46ed65da4a1dcf76b9a7e67450e7fb7bd7110bbea5/pytest_interface_tester-3.4.1.tar.gz", hash = "sha256:95af07733981adf3891aeb4d0178582dd790ec78ee8dc23e1cd9498e3dea4200", size = 21474, upload-time = "2026-02-11T08:14:10.688Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d6/d1/7f909a9b530c92afc109ffb81a3c0b18de1724a763dfc14fae49fc417ca7/pytest_interface_tester-3.4.1-py3-none-any.whl", hash = "sha256:1d1f346d04d78c4f5a18ee8d7ac8d7f288e1b5f5feafa72dd543bbc7af5cb031", size = 22192, upload-time = "2026-02-11T08:14:09.35Z" },
 ]
 
 [[package]]
@@ -949,6 +976,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "charmed-service-mesh-helpers" },
     { name = "charmlibs-interfaces-tracing" },
+    { name = "charmlibs-nginx-k8s" },
     { name = "coordinated-workers" },
     { name = "cryptography" },
     { name = "lightkube-extensions" },
@@ -978,7 +1006,8 @@ dev = [
 requires-dist = [
     { name = "charmed-service-mesh-helpers", specifier = ">=0.2.0" },
     { name = "charmlibs-interfaces-tracing", specifier = "~=1.0" },
-    { name = "coordinated-workers", specifier = ">=4.1.2" },
+    { name = "charmlibs-nginx-k8s", specifier = ">=1.1.0" },
+    { name = "coordinated-workers", specifier = ">=5.2.2" },
     { name = "coverage", extras = ["toml"], marker = "extra == 'dev'" },
     { name = "cryptography" },
     { name = "jubilant", marker = "extra == 'dev'" },
@@ -989,7 +1018,7 @@ requires-dist = [
     { name = "pyright", marker = "extra == 'dev'" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pytest-cov", marker = "extra == 'dev'" },
-    { name = "pytest-interface-tester", marker = "extra == 'dev'" },
+    { name = "pytest-interface-tester", marker = "extra == 'dev'", git = "https://github.com/canonical/pytest-interface-tester?rev=ec9e76e" },
     { name = "pytest-jubilant", marker = "extra == 'dev'", specifier = ">=2,<3" },
     { name = "pytest-sugar", marker = "extra == 'dev'" },
     { name = "requests", specifier = ">=2.32.5" },
