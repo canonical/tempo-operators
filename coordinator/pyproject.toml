@@ -25,6 +25,8 @@ dev = [
     "pytest-cov",
     "coverage[toml]",
     "ops[testing,tracing]",
+    # The charm_tracing library's PYDEPS, so that its tests can import it.
+    "opentelemetry-exporter-otlp-proto-http",
 
 #   INTEGRATION TESTS
     "jubilant",

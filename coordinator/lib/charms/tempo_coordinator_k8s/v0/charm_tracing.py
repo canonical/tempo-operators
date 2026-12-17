@@ -150,7 +150,7 @@ LIBAPI = 0
 # Increment this PATCH version before using `charmcraft publish-lib` or reset
 # to 0 if you are raising the major API version
 
-LIBPATCH = 15
+LIBPATCH = 16
 
 PYDEPS = ["opentelemetry-exporter-otlp-proto-http==1.21.0"]
 
@@ -674,14 +674,18 @@ def _setup_root_span_initializer(
         span_token = opentelemetry.context.attach(ctx)  # type: ignore
 
         @contextmanager
-        def wrap_event_context(event_name: str):
+        def wrap_event_context(event_name: str, **kwargs: Any):
             dev_logger.debug("entering event context: %s", event_name)
             # when the framework enters an event context, we create a span.
             with _span("event: " + event_name) as event_context_span:
                 if event_context_span:
                     # todo: figure out how to inject event attrs in here
                     event_context_span.add_event(event_name)
-                yield original_event_context(event_name)
+                # Pass on any arguments that this version of ops gives the event
+                # context (ops 3.9 added `deferred`), and enter the context, so that
+                # ops can track which event is running.
+                with original_event_context(event_name, **kwargs):
+                    yield
 
         framework._event_context = wrap_event_context  # type: ignore
 
