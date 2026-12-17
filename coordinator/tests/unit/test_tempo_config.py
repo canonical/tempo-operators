@@ -275,3 +275,33 @@ def test_tempo_overrides_config_empty():
     # no limits and no metrics-generator processors: no overrides section at all
     tempo = Tempo(720, lambda: [], ingestion_limits=IngestionLimits(None, None))
     assert tempo._build_overrides_config(metrics_generator_enabled=False) is None
+
+
+REMOTE_WRITE_ENDPOINTS = [{"url": "http://prometheus:9090/api/v1/write"}]
+
+
+@pytest.mark.parametrize(
+    "tempo, expected_slack",
+    (
+        # by default, the charm raises the slack above Tempo's own 30s default
+        (Tempo(720, lambda: []), "120s"),
+        (Tempo(720, lambda: [], metrics_ingestion_slack_seconds=300), "300s"),
+        # None is left out, so Tempo uses its built-in default
+        (Tempo(720, lambda: [], metrics_ingestion_slack_seconds=None), None),
+    ),
+)
+def test_tempo_metrics_generator_ingestion_slack(tempo, expected_slack):
+    metrics_generator = tempo._build_metrics_generator_config(
+        remote_write_endpoints=REMOTE_WRITE_ENDPOINTS
+    )
+    assert metrics_generator.metrics_ingestion_time_range_slack == expected_slack
+    dumped = metrics_generator.model_dump(mode="json", by_alias=True, exclude_none=True)
+    if expected_slack is None:
+        assert "metrics_ingestion_time_range_slack" not in dumped
+    else:
+        assert dumped["metrics_ingestion_time_range_slack"] == expected_slack
+
+
+def test_tempo_metrics_generator_config_without_remote_write():
+    # no remote-write endpoints: no metrics generator, so no slack either
+    assert Tempo(720, lambda: [])._build_metrics_generator_config() is None
