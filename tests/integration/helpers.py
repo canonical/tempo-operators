@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import shlex
+import socket
 import subprocess
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,7 +14,7 @@ import yaml
 from jubilant import Juju, all_active, all_agents_idle
 from lightkube import Client
 from lightkube.generic_resource import create_namespaced_resource
-from tenacity import retry, stop_after_attempt, wait_fixed
+from tenacity import before_sleep_log, retry, stop_after_attempt, wait_fixed
 
 logger = logging.getLogger(__name__)
 
@@ -71,8 +72,8 @@ def get_resources(root: Path | str = "./") -> dict[str, str] | None:
 
 
 CI_TRUE_VALUES = {"1", "true", "yes"}
-COORDINATOR_CHARM_FILENAME = "tempo-coordinator-k8s_ubuntu@24.04-amd64.charm"
-WORKER_CHARM_FILENAME = "tempo-worker-k8s_ubuntu@24.04-amd64.charm"
+COORDINATOR_CHARM_FILENAME = "tempo-coordinator-k8s_ubuntu@26.04-amd64.charm"
+WORKER_CHARM_FILENAME = "tempo-worker-k8s_ubuntu@26.04-amd64.charm"
 
 TRACEGEN_SCRIPT_PATH = REPO_ROOT / "coordinator" / "scripts" / "tracegen.py"
 INTEGRATION_TESTERS_CHANNEL = "2/edge"
@@ -154,6 +155,18 @@ def get_unit_ip_address(juju: Juju, app_name: str, unit_no: int):
     return juju.status().apps[app_name].units[f"{app_name}/{unit_no}"].address
 
 
+@retry(
+    stop=stop_after_attempt(60),
+    wait=wait_fixed(5),
+    before_sleep=before_sleep_log(logger, logging.INFO),
+    reraise=True,
+)
+def wait_for_tcp_port_open(host: str, port: int):
+    """Block until a TCP connection to host:port succeeds."""
+    with socket.create_connection((host, port), timeout=3):
+        pass
+
+
 def charm_and_channel_and_resources(
     role: Literal["coordinator", "worker"], charm_path_key: str, charm_channel_key: str
 ):
@@ -188,9 +201,25 @@ def charm_and_channel_and_resources(
         except subprocess.CalledProcessError:
             logger.warning("Failed to build Tempo %s. Trying again!", role)
             continue
+        pth = _resolve_packed_charm(pth, REPO_ROOT / role)
         os.environ[charm_path_key] = str(pth)
         return pth, None, get_resources(REPO_ROOT / role)
     raise subprocess.CalledProcessError(1, f"pack {role}")
+
+
+def _resolve_packed_charm(packed: Path, project_dir: Path) -> Path:
+    # charmcraft 4.4.1 and 4.4.2 ignore the output directory passed to
+    # `charmcraft pack` and leave the .charm file inside the project
+    # directory instead: https://github.com/canonical/charmcraft/issues/2854
+    # Same workaround as Juju's test helpers: https://github.com/juju/juju/pull/23174
+    if packed.is_file():
+        return packed
+    in_project_dir = project_dir / packed.name
+    if in_project_dir.is_file():
+        return in_project_dir
+    raise FileNotFoundError(
+        f"packed charm {packed.name} not found in {packed.parent} or {project_dir}"
+    )
 
 
 def deploy_tempo(juju: Juju, name: str = TEMPO_APP):
@@ -636,3 +665,33 @@ def service_mesh(
             delay=5,
             successes=5,
         )
+
+
+def scrape_metrics(juju: Juju, app: str) -> str:
+    """Scrape the Prometheus /metrics endpoint of *app* and return the raw text."""
+    app_ip = get_app_ip_address(juju, app)
+    resp = requests.get(f"http://{app_ip}:3200/metrics", timeout=15)
+    resp.raise_for_status()
+    return resp.text
+
+
+def metric_value(metrics_text: str, metric_name: str) -> float:
+    """Return the sum of all label combinations for *metric_name*.
+
+    Raises ``KeyError`` if the metric is not present at all.
+    """
+    total = 0.0
+    found = False
+    for line in metrics_text.splitlines():
+        if line.startswith("#") or not line.strip():
+            continue
+        bare = line.split("{")[0].split()[0]
+        if bare == metric_name:
+            try:
+                total += float(line.split()[-1])
+                found = True
+            except ValueError:
+                pass
+    if not found:
+        raise KeyError(f"metric not found: {metric_name!r}")
+    return total

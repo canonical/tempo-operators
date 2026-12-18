@@ -7,15 +7,36 @@
 import logging
 import re
 from collections import defaultdict
+from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import yaml
-from charms.tempo_coordinator_k8s.v0.tracing import ReceiverProtocol
+from charmlibs.interfaces.tracing import ReceiverProtocol
 from coordinated_workers.coordinator import Coordinator
 
 import tempo_config
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class IngestionLimits:
+    """Ingestion limits written to Tempo's overrides section.
+
+    The defaults are Tempo's own defaults. A field set to None is left out of the
+    config, so Tempo falls back to its built-in default for it.
+    Ref: https://grafana.com/docs/tempo/latest/configuration/#overrides
+    """
+
+    rate_limit_bytes: Optional[int] = 15_000_000
+    max_traces_per_user: Optional[int] = 10_000
+
+
+# Charm config option name -> (IngestionLimits field, minimum valid value).
+INGESTION_LIMIT_OPTIONS: Dict[str, Tuple[str, int]] = {
+    "ingestion_rate_limit_bytes": ("rate_limit_bytes", 0),
+    "max_traces_per_user": ("max_traces_per_user", 0),
+}
 
 
 class Tempo:
@@ -28,6 +49,7 @@ class Tempo:
 
     wal_path = "/etc/tempo/tempo_wal"
     metrics_generator_wal_path = "/etc/tempo/metrics_generator_wal"
+    metrics_generator_traces_path = "/etc/tempo/generator_traces"
 
     # this is the single source of truth for which ports are opened and configured
     # in the distributed Tempo deployment
@@ -68,9 +90,15 @@ class Tempo:
         self,
         retention_period_hours: int,
         remote_write_endpoints: Callable[[], List[Dict[str, Any]]],
+        reporting_enabled: bool = True,
+        ingestion_limits: Optional[IngestionLimits] = None,
     ):
         self._retention_period_hours = retention_period_hours
         self._remote_write_endpoints_getter = remote_write_endpoints
+        self._reporting_enabled = reporting_enabled
+        self._ingestion_limits = (
+            ingestion_limits if ingestion_limits is not None else IngestionLimits()
+        )
 
     def config(
         self,
@@ -101,8 +129,9 @@ class Tempo:
             ),
         )
 
-        if config.metrics_generator:
-            config.overrides = self._build_overrides_config()
+        config.overrides = self._build_overrides_config(
+            metrics_generator_enabled=config.metrics_generator is not None
+        )
 
         if coordinator.tls_available:
             tls_config = self._build_tls_config(coordinator.cluster.gather_addresses())
@@ -120,9 +149,12 @@ class Tempo:
 
             config.memberlist = config.memberlist.model_copy(update=tls_config)
 
-        return yaml.dump(
-            config.model_dump(mode="json", by_alias=True, exclude_none=True)
-        )
+        config_dict = config.model_dump(mode="json", by_alias=True, exclude_none=True)
+
+        if not self._reporting_enabled:
+            config_dict["usage_report"] = {"reporting_enabled": False}
+
+        return yaml.dump(config_dict)
 
     def _build_tls_config(self, workers_addrs: Tuple[str, ...]):
         """Build TLS config to be used by Tempo's internal clients to communicate with each other."""
@@ -140,17 +172,39 @@ class Tempo:
             "tls_server_name": workers_addrs[0] if len(workers_addrs) > 0 else "",
         }
 
-    def _build_overrides_config(self):
-        # in order to tell tempo to enable the metrics generator, we need to set
-        # "processors": list of enabled processors in the overrides section
+    def _build_overrides_config(
+        self, metrics_generator_enabled: bool
+    ) -> Optional[tempo_config.Overrides]:
+        """Build the overrides section: ingestion limits and metrics-generator processors."""
+        limits = self._ingestion_limits
+
+        ingestion = None
+        ingestion_fields = {
+            "rate_limit_bytes": limits.rate_limit_bytes,
+            "max_traces_per_user": limits.max_traces_per_user,
+        }
+        if any(value is not None for value in ingestion_fields.values()):
+            ingestion = tempo_config.IngestionOverrides(**ingestion_fields)
+
+        metrics_generator = None
+        if metrics_generator_enabled:
+            # in order to tell tempo to enable the metrics generator, we need to set
+            # "processors": list of enabled processors in the overrides section
+            metrics_generator = tempo_config.MetricsGeneratorDefaults(
+                processors=[
+                    tempo_config.MetricsGeneratorProcessorLabel.SPAN_METRICS,
+                    tempo_config.MetricsGeneratorProcessorLabel.SERVICE_GRAPHS,
+                    tempo_config.MetricsGeneratorProcessorLabel.LOCAL_BLOCKS,
+                ],
+            )
+
+        if ingestion is None and metrics_generator is None:
+            return None
+
         return tempo_config.Overrides(
             defaults=tempo_config.Defaults(
-                metrics_generator=tempo_config.MetricsGeneratorDefaults(
-                    processors=[
-                        tempo_config.MetricsGeneratorProcessorLabel.SPAN_METRICS,
-                        tempo_config.MetricsGeneratorProcessorLabel.SERVICE_GRAPHS,
-                    ],
-                )
+                ingestion=ingestion,
+                metrics_generator=metrics_generator,
             )
         )
 
@@ -180,13 +234,19 @@ class Tempo:
                 path=self.metrics_generator_wal_path,
                 remote_write=remote_write_instances,
             ),
+            traces_storage=tempo_config.MetricsGeneratorTracesStorage(
+                path=self.metrics_generator_traces_path,
+            ),
             # Adding juju topology will be done on the worker's side
             # to populate the correct unit label.
             processor=tempo_config.MetricsGeneratorProcessor(
                 span_metrics=tempo_config.MetricsGeneratorSpanMetricsProcessor(),
                 service_graphs=tempo_config.MetricsGeneratorServiceGraphsProcessor(),
+                # TODO: This is Tempo 2.x configuration. When Tempo 3.x support is added, switch this to the live-store processor/path.
+                local_blocks=tempo_config.MetricsGeneratorLocalBlocksProcessor(
+                    filter_server_spans=False,
+                ),
             ),
-            # per-processor configuration should go in here
         )
         return config
 
@@ -287,12 +347,10 @@ class Tempo:
     def _build_ingester_config(self, roles_addresses: Dict[str, Set[str]]):
         """Build ingester config"""
         ingester_addresses = roles_addresses.get(tempo_config.TempoRole.ingester)
-        # the length of time after a trace has not received spans to consider it complete and flush it
-        # cut the head block when it hits this number of traces or ...
-        #   this much time passes
+        # max_block_bytes is Tempo's own default (500 MiB). 
         return tempo_config.Ingester(
             trace_idle_period="10s",
-            max_block_bytes=100,
+            max_block_bytes=500 * 1024 * 1024,
             max_block_duration="30m",
             # replication_factor=3 to ensure that the Tempo cluster can still be
             # functional if one of the ingesters is down.
