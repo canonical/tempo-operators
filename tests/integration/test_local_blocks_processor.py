@@ -16,8 +16,10 @@ from tests.integration.helpers import (
     WORKER_APP,
     deploy_monolithic_cluster,
     deploy_prometheus,
+    get_app_ip_address,
     metric_value,
     scrape_metrics,
+    wait_until_ready,
 )
 
 logger = logging.getLogger(__name__)
@@ -33,13 +35,17 @@ def test_deploy(juju: Juju):
         f"{TEMPO_APP}:send-remote-write",
     )
     juju.wait(
-        lambda status: jubilant.all_active(
-            status, TEMPO_APP, WORKER_APP, S3_APP, PROMETHEUS_APP
+        lambda status: (
+            jubilant.all_active(status, TEMPO_APP, WORKER_APP, S3_APP, PROMETHEUS_APP)
+            and jubilant.all_agents_idle(
+                status, TEMPO_APP, WORKER_APP, S3_APP, PROMETHEUS_APP
+            )
         ),
         timeout=2000,
         delay=5,
         successes=3,
     )
+    wait_until_ready(get_app_ip_address(juju, WORKER_APP))
     # speed up update-status hooks to generate self-traces faster
     juju.cli("model-config", "update-status-hook-interval=10s")
 
