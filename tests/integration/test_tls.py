@@ -2,16 +2,8 @@ import logging
 
 import jubilant
 import pytest
-
-pytestmark = [
-    pytest.mark.skip(
-        reason="Skipped due to https://github.com/canonical/tempo-operators/issues/276"
-    ),
-]
-
 import requests
 import tenacity
-from charmlibs.nginx_k8s import TLSConfigManager
 from jubilant import Juju
 
 from tests.integration.helpers import (
@@ -24,16 +16,13 @@ from tests.integration.helpers import (
     emit_trace,
     get_app_ip_address,
     get_ingress_proxied_hostname,
+    get_tempo_application_endpoint,
     get_tempo_ingressed_endpoint,
-    get_tempo_internal_endpoint,
     protocols_endpoints,
     query_traces_patiently_from_client_localhost,
 )
 
-
 logger = logging.getLogger(__name__)
-
-CA_CERT_PATH = TLSConfigManager.CA_CERT_PATH
 
 
 @pytest.mark.juju_setup
@@ -68,12 +57,11 @@ def test_scale_coordinator_up(juju: Juju):
     )
 
 
-@pytest.mark.parametrize("unit", (0, 1, 2))
-def test_verify_trace_http_no_tls_fails(juju: Juju, nonce, unit):
+def test_verify_trace_http_no_tls_fails(juju: Juju, nonce):
     # IF tempo is related to SSC
     # WHEN we emit an http trace, **unsecured**
-    tempo_endpoint = get_tempo_internal_endpoint(
-        juju, tls=False, protocol="otlp_http", unit=unit
+    tempo_endpoint = get_tempo_application_endpoint(
+        get_app_ip_address(juju, TEMPO_APP), tls=False, protocol="otlp_http"
     )
     emit_trace(tempo_endpoint, nonce=nonce)  # this should fail
 
@@ -87,12 +75,12 @@ def test_verify_trace_http_no_tls_fails(juju: Juju, nonce, unit):
         get_traces_patiently_short(get_app_ip_address(juju, TEMPO_APP), nonce=nonce)
 
 
-@pytest.mark.parametrize("unit", (0, 1, 2))
-def test_verify_traces_otlp_http_tls(juju: Juju, nonce, unit):
+def test_verify_traces_otlp_http_tls(juju: Juju, nonce, ca_cert_path):
     protocol = "otlp_http"
     service_name = f"tracegen-{protocol}"
-    tempo_endpoint = get_tempo_internal_endpoint(
-        juju, protocol=protocol, tls=True, unit=unit
+    tempo_host = get_ingress_proxied_hostname(juju)
+    tempo_endpoint = get_tempo_ingressed_endpoint(
+        tempo_host, protocol=protocol, tls=True
     )
     # WHEN we emit a trace secured with TLS
     emit_trace(
@@ -100,12 +88,12 @@ def test_verify_traces_otlp_http_tls(juju: Juju, nonce, unit):
         nonce=nonce,
         verbose=1,
         proto=protocol,
-        ca_cert_path=CA_CERT_PATH,
+        ca_cert_path=ca_cert_path,
         service_name=service_name,
     )
     # THEN we can verify it's been ingested
     query_traces_patiently_from_client_localhost(
-        get_app_ip_address(juju, TEMPO_APP), service_name=service_name, nonce=nonce
+        tempo_host, service_name=service_name, nonce=nonce
     )
 
 
@@ -126,11 +114,10 @@ def test_force_enable_protocols(juju: Juju):
     )
 
 
-@pytest.mark.skip(
-    reason="SSL error on jaeger_thrift_http"
-)  # TODO https://github.com/canonical/tempo-coordinator-k8s-operator/issues/176
 @pytest.mark.parametrize("protocol", protocols_endpoints.keys())
-def test_verify_traces_force_enabled_protocols_tls(juju: Juju, nonce, protocol):
+def test_verify_traces_force_enabled_protocols_tls(
+    juju: Juju, nonce, protocol, ca_cert_path
+):
     tempo_host = get_ingress_proxied_hostname(juju)
     logger.info(f"emitting & verifying trace using {protocol} protocol.")
 
@@ -146,7 +133,7 @@ def test_verify_traces_force_enabled_protocols_tls(juju: Juju, nonce, protocol):
         nonce=nonce,
         verbose=1,
         proto=protocol,
-        ca_cert_path=CA_CERT_PATH,
+        ca_cert_path=ca_cert_path,
         service_name=service_name,
     )
     # verify it's been ingested
@@ -155,7 +142,6 @@ def test_verify_traces_force_enabled_protocols_tls(juju: Juju, nonce, protocol):
     )
 
 
-@pytest.mark.skip(reason="SSL error on jaeger_thrift_http")
 def test_workload_traces_tls(juju: Juju):
     tempo_host = get_ingress_proxied_hostname(juju)
     # verify traces from tempo-scalable-single-binary are ingested
@@ -185,18 +171,3 @@ def test_plain_request_redirect(juju: Juju, protocol):
     )
     # Permanent Redirect codes
     assert req.status_code == 301 or req.status_code == 308
-
-
-@pytest.mark.juju_teardown
-@pytest.mark.skip(
-    reason="TODO: https://github.com/canonical/tempo-operators/issues/169"
-)
-def test_remove_relation(juju: Juju):
-    juju.remove_relation(TEMPO_APP + ":certificates", SSC_APP + ":certificates")
-
-    # coordinator will be set to blocked since ingress is over TLS, but the coordinator is not
-    juju.wait(
-        lambda status: jubilant.all_blocked(status, TEMPO_APP),
-        error=jubilant.any_error,
-        timeout=1000,
-    )
