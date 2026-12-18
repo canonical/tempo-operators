@@ -145,11 +145,11 @@ def run_with_config(
 ):
     """Run the charm with the given charm config and return the output state."""
 
-    def _run(config):
+    def _run(config, extra_relations=()):
         state = State(
             leader=True,
             config=config,
-            relations=[peer, s3, all_worker],
+            relations=[peer, s3, all_worker, *extra_relations],
             containers=[nginx_container, nginx_prometheus_exporter_container],
         )
         return context.run(context.on.relation_changed(all_worker), state)
@@ -215,3 +215,34 @@ def test_ingestion_limits_all_invalid_values_are_ignored(run_with_config, caplog
     assert state_out.unit_status.name == "active"
     assert "ignoring ingestion_rate_limit_bytes=-1" in caplog.text
     assert "ignoring max_traces_per_user=-1" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "config, expected_slack",
+    (
+        # no config set: the charm raises the slack above Tempo's own 30s default
+        ({}, "120s"),
+        ({"metrics_generator_ingestion_slack_seconds": 300}, "300s"),
+    ),
+)
+def test_metrics_generator_ingestion_slack(
+    run_with_config, remote_write, config, expected_slack
+):
+    state_out = run_with_config(config, extra_relations=[remote_write])
+    metrics_generator = _tempo_config(state_out)["metrics_generator"]
+    assert metrics_generator["metrics_ingestion_time_range_slack"] == expected_slack
+    assert state_out.unit_status.name == "active"
+
+
+@pytest.mark.parametrize("value", (0, -1))
+def test_metrics_generator_ingestion_slack_invalid_value_is_ignored(
+    run_with_config, remote_write, caplog, value
+):
+    config = {"metrics_generator_ingestion_slack_seconds": value}
+    with caplog.at_level(logging.WARNING, logger="charm"):
+        state_out = run_with_config(config, extra_relations=[remote_write])
+    # the bad slack is left out, so Tempo uses its own default for it
+    metrics_generator = _tempo_config(state_out)["metrics_generator"]
+    assert "metrics_ingestion_time_range_slack" not in metrics_generator
+    assert state_out.unit_status.name == "active"
+    assert f"ignoring metrics_generator_ingestion_slack_seconds={value}" in caplog.text

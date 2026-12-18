@@ -165,6 +165,7 @@ class TempoCoordinatorCharm(CharmBase):
             remote_write_endpoints=self._remote_write_endpoints,
             reporting_enabled=bool(self.config["reporting_enabled"]),
             ingestion_limits=self._ingestion_limits,
+            metrics_ingestion_slack_seconds=self._metrics_ingestion_slack_seconds,
         )
 
         # keep this above the coordinator definition
@@ -666,6 +667,25 @@ class TempoCoordinatorCharm(CharmBase):
             else:
                 fields[field] = value
         return IngestionLimits(**fields)
+
+    @property
+    def _metrics_ingestion_slack_seconds(self) -> Optional[int]:
+        """Metrics generator ingestion slack, in seconds, from the charm config.
+
+        A value lower than 1 is logged and left out (None), so Tempo uses its own default.
+        """
+        option = "metrics_generator_ingestion_slack_seconds"
+        minimum = 1
+        value = int(self.config[option])
+        if value < minimum:
+            logger.warning(
+                "ignoring %s=%d: it must be at least %d. Tempo uses its default.",
+                option,
+                value,
+                minimum,
+            )
+            return None
+        return value
 
     def server_ca_cert(self) -> Optional[str]:
         """For charm tracing."""

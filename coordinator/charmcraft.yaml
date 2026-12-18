@@ -315,3 +315,12 @@ config:
         Ref: https://grafana.com/docs/tempo/v2.10.x/configuration/#overrides
       type: int
       default: 10000
+    metrics_generator_ingestion_slack_seconds:
+      description: |
+        Maximum drift of the spans taken into account by Tempo's metrics generator in seconds.
+        Spans can be delayed by collectors before they reach Tempo.
+        This only applies when the metrics generator is enabled, that is when the send-remote-write
+        integration is present.
+        If the value is lower than 1, Tempo uses its default upstream value (30 seconds for Tempo 2.x).
+      type: int
+      default: 120

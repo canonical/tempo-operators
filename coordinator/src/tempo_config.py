@@ -389,6 +389,10 @@ class MetricsGenerator(BaseModel):
     # processor-specific config depends on the processor type
     processor: MetricsGeneratorProcessor
 
+    # Go duration (e.g. "120s"); spans ending further than this from now are discarded.
+    # None leaves the key out, so Tempo uses its default (30s).
+    metrics_ingestion_time_range_slack: Optional[str] = None
+
 
 class MetricsGeneratorDefaults(BaseModel):
     """Metrics generator defaults schema."""

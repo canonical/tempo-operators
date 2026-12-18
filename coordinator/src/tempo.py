@@ -38,6 +38,11 @@ INGESTION_LIMIT_OPTIONS: Dict[str, Tuple[str, int]] = {
     "max_traces_per_user": ("max_traces_per_user", 0),
 }
 
+# Written to metrics_generator.metrics_ingestion_time_range_slack. Tempo's own default is 30s,
+# too short for spans delayed by tail-sampling collectors (about 30s per hop).
+# Ref: https://grafana.com/docs/tempo/v2.10.x/configuration/#metrics-generator
+DEFAULT_METRICS_INGESTION_SLACK_SECONDS = 120
+
 
 class Tempo:
     """Class representing the Tempo client workload configuration."""
@@ -92,6 +97,9 @@ class Tempo:
         remote_write_endpoints: Callable[[], List[Dict[str, Any]]],
         reporting_enabled: bool = True,
         ingestion_limits: Optional[IngestionLimits] = None,
+        metrics_ingestion_slack_seconds: Optional[
+            int
+        ] = DEFAULT_METRICS_INGESTION_SLACK_SECONDS,
     ):
         self._retention_period_hours = retention_period_hours
         self._remote_write_endpoints_getter = remote_write_endpoints
@@ -99,6 +107,8 @@ class Tempo:
         self._ingestion_limits = (
             ingestion_limits if ingestion_limits is not None else IngestionLimits()
         )
+        # None leaves the slack out of the config, so Tempo uses its own default.
+        self._metrics_ingestion_slack_seconds = metrics_ingestion_slack_seconds
 
     def config(
         self,
@@ -228,6 +238,12 @@ class Tempo:
             tempo_config.RemoteWrite(**endpoint) for endpoint in remote_write_endpoints
         ]
 
+        slack = (
+            f"{self._metrics_ingestion_slack_seconds}s"
+            if self._metrics_ingestion_slack_seconds is not None
+            else None
+        )
+
         config = tempo_config.MetricsGenerator(
             ring=self._build_ring(),
             storage=tempo_config.MetricsGeneratorStorage(
@@ -247,6 +263,7 @@ class Tempo:
                     filter_server_spans=False,
                 ),
             ),
+            metrics_ingestion_time_range_slack=slack,
         )
         return config
 
