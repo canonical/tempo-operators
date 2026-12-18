@@ -9,6 +9,7 @@ _S3_DEFAULTS = {
     "access_key": "test-key",
     "secret_key": "test-secret",
 }
+REMOTE_WRITE_ENDPOINTS = [{"url": "http://prometheus:9090/api/v1/write"}]
 
 
 @pytest.mark.parametrize(
@@ -275,9 +276,6 @@ def test_tempo_overrides_config_empty():
     # no limits and no metrics-generator processors: no overrides section at all
     tempo = Tempo(720, lambda: [], ingestion_limits=IngestionLimits(None, None))
     assert tempo._build_overrides_config(metrics_generator_enabled=False) is None
-
-
-REMOTE_WRITE_ENDPOINTS = [{"url": "http://prometheus:9090/api/v1/write"}]
 
 
 @pytest.mark.parametrize(

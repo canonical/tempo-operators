@@ -317,19 +317,10 @@ config:
       default: 10000
     metrics_generator_ingestion_slack_seconds:
       description: |
-        Tempo's metrics generator ignores spans whose end time is more than this many seconds in the past
-        (or in the future).
-        Spans can be delayed by collectors before they reach Tempo: an opentelemetry-collector with tail
-        sampling holds each trace about 30 seconds per hop. With Tempo's default of 30 seconds, such spans
-        are lost to span metrics, service graphs and TraceQL metrics.
-        This only shifts when a span is counted, not its duration.
-        Ignored spans are counted in the tempo_metrics_generator_spans_discarded_total metric, with
-        reason="outside_metrics_ingestion_slack".
+        Maximum drift of the spans taken into account by Tempo's metrics generator in seconds.
+        Spans can be delayed by collectors before they reach Tempo.
         This only applies when the metrics generator is enabled, that is when the send-remote-write
         integration is present.
-        If the value is lower than 1, the charm logs a warning in juju debug-log and Tempo uses its default
-        of 30 seconds.
-
-        Ref: https://grafana.com/docs/tempo/v2.10.x/configuration/#metrics-generator
+        If the value is lower than 1, Tempo uses its default upstream value (30 seconds for Tempo 2.x).
       type: int
       default: 120
