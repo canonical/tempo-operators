@@ -21,3 +21,4 @@ consolidated_rules/
 # Python build artifacts
 **/*.egg-info/
 .venv/
+.DS_Store
