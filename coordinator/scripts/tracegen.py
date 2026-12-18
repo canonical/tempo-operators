@@ -7,7 +7,7 @@
 #   "opentelemetry-exporter-otlp-proto-grpc",
 #   "opentelemetry-exporter-zipkin",
 #   "opentelemetry-exporter-jaeger",
-#   "thrift>=0.20.0",
+#   "thrift>=0.22.0",
 # ]
 # ///
 import os

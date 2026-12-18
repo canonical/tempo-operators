@@ -4,8 +4,9 @@ from unittest.mock import patch
 
 import pytest
 import yaml
-from scenario import Relation, State
+from scenario import Context, PeerRelation, Relation, State
 
+from charm import PEERS_RELATION_ENDPOINT_NAME
 from tempo import Tempo
 
 
@@ -228,3 +229,45 @@ def test_ingress_config_middleware_tls(context, base_state, s3, all_worker):
                 "scheme": "https",
             }
         }
+
+
+def test_ingress_lb_servers_sorted_and_identical_on_all_units(
+    tempo_charm, base_state, s3, all_worker
+):
+    # GIVEN a 3-unit coordinator whose FQDNs don't sort in unit-id order
+    unit_fqdns = {0: "tempo-c.svc", 1: "tempo-a.svc", 2: "tempo-b.svc"}
+    ingress = Relation(
+        "ingress", remote_app_data={"external_host": "1.2.3.4", "scheme": "http"}
+    )
+
+    services_per_unit = {}
+    for unit_id, fqdn in unit_fqdns.items():
+        # each unit sees the other units as peers, in reverse unit-id order
+        peer = PeerRelation(
+            endpoint=PEERS_RELATION_ENDPOINT_NAME,
+            peers_data={
+                peer_id: {"fqdn": json.dumps(peer_fqdn)}
+                for peer_id, peer_fqdn in sorted(unit_fqdns.items(), reverse=True)
+                if peer_id != unit_id
+            },
+        )
+        state = replace(base_state, relations=[ingress, s3, all_worker, peer])
+
+        # WHEN that unit (as leader) publishes the ingress config
+        context = Context(tempo_charm, unit_id=unit_id)
+        with (
+            patch("socket.getfqdn", return_value=fqdn),
+            patch("charm.TempoCoordinatorCharm.is_workload_ready", lambda _: False),
+        ):
+            out = context.run(context.on.relation_joined(ingress), state)
+        config = yaml.safe_load(
+            out.get_relations(ingress.endpoint)[0].local_app_data["config"]
+        )
+        services_per_unit[unit_id] = config["http"]["services"]
+
+    # THEN every unit publishes the same load-balancer servers, sorted by URL
+    assert services_per_unit[0] == services_per_unit[1] == services_per_unit[2]
+    for service in services_per_unit[0].values():
+        urls = [server["url"] for server in service["loadBalancer"]["servers"]]
+        assert len(urls) == len(unit_fqdns)
+        assert urls == sorted(urls)

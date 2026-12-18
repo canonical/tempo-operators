@@ -6,6 +6,7 @@ from contextlib import contextmanager
 
 import jubilant
 import pytest
+from charmlibs.nginx_k8s import TLSConfigManager
 from jubilant import Juju
 from pytest import fixture
 
@@ -113,3 +114,15 @@ def deployment_factory(tls, distributed, juju, do_setup, do_teardown):
 def nonce():
     """Generate an integer nonce for easier trace querying."""
     return str(random.random())[2:]
+
+
+@fixture(scope="module")
+def ca_cert_path(juju: Juju, tmp_path_factory) -> str:
+    """Fetch the certificates CA from Tempo and write it to a local temp file."""
+    result = juju.exec(
+        f"cat {TLSConfigManager.CA_CERT_PATH}",
+        unit=f"{TEMPO_APP}/0",
+    )
+    path = tmp_path_factory.mktemp("certs") / "ca.crt"
+    path.write_text(result.stdout)
+    return str(path)
