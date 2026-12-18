@@ -1,15 +1,10 @@
 output "app_names" {
   value = merge(
     {
-      tempo_s3_integrator     = juju_application.s3_integrator.name,
-      tempo_coordinator       = module.tempo_coordinator.app_name,
-      tempo_querier           = module.tempo_querier.app_name,
-      tempo_query_frontend    = module.tempo_query_frontend.app_name,
-      tempo_ingester          = module.tempo_ingester.app_name,
-      tempo_distributor       = module.tempo_distributor.app_name,
-      tempo_compactor         = module.tempo_compactor.app_name,
-      tempo_metrics_generator = module.tempo_metrics_generator.app_name,
-    }
+      tempo_coordinator = module.tempo_coordinator.app_name,
+    },
+    local.deploy_s3 ? { tempo_s3_integrator = juju_application.s3_integrator[0].name } : {},
+    { for role, worker in module.tempo_worker : "tempo_${replace(role, "-", "_")}" => worker.app_name }
   )
   description = "All application names which make up this product module"
 }
@@ -29,6 +24,7 @@ output "provides" {
 output "requires" {
   value = {
     logging            = module.tempo_coordinator.requires.logging,
+    s3                 = module.tempo_coordinator.requires.s3,
     ingress            = module.tempo_coordinator.requires.ingress,
     istio_ingress      = module.tempo_coordinator.requires.istio_ingress,
     certificates       = module.tempo_coordinator.requires.certificates,
